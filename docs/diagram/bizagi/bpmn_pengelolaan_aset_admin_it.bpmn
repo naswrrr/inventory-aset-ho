@@ -1,0 +1,631 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_AdminIT_Bizagi"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="Bizagi Modeler"
+                  exporterVersion="4.0">
+  <bpmn:collaboration id="Collaboration_AdminIT">
+    <bpmn:participant id="Participant_AdminIT" name="Sistem Inventaris Aset HO - Pengelolaan Internal Admin IT" processRef="Process_AdminIT" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_AdminIT" name="Pengelolaan Aset oleh Admin IT" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_AdminIT">
+      <bpmn:lane id="Lane_Admin" name="Administrator IT (Frontend React)">
+        <bpmn:flowNodeRef>StartEvent_Admin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_InputLogin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_DashboardMenu</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_MenuChoice</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_InputMaster</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_InputAsset</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SelectPhoto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ShowSuccess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_AssetSuccess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ClickLogout</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Backend" name="Backend API Laravel 13 (Sanctum &amp; Controllers)">
+        <bpmn:flowNodeRef>Task_ThrottleCheck</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Throttle</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Throttle</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_VerifyAuth</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AuthValid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_AuthFail</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_IssueToken</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ValidateMaster</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_MasterValid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SaveMaster</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ValidateAsset</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_AssetTransaction</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_AutoRecordHistory</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_UploadPhoto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ProcessPhoto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RevokeToken</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Logout</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Database" name="Database MySQL &amp; Storage">
+        <bpmn:flowNodeRef>Task_DBUsers</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_DBMaster</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_DBAssets</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_FSPhotos</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <!-- Flow Nodes Lane 1 (Admin User) -->
+    <bpmn:startEvent id="StartEvent_Admin" name="Mulai Akses Portal">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="Task_InputLogin" name="Input Email &amp; Password">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="Task_DashboardMenu" name="Akses Dashboard &amp; Modul Navigasi">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_MenuChoice" name="Pilih Operasi?">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToMaster</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ToAsset</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ToLogout</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="Task_InputMaster" name="Input / Edit Master (Kategori, Lokasi, PIC)">
+      <bpmn:incoming>Flow_ToMaster</bpmn:incoming>
+      <bpmn:incoming>Flow_MasterInvalid</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="Task_InputAsset" name="Input Data Aset / Mutasi Status">
+      <bpmn:incoming>Flow_ToAsset</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="Task_SelectPhoto" name="Unggah Foto Aset &amp; Set Foto Utama">
+      <bpmn:incoming>Flow_PhotoYes</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="Task_ShowSuccess" name="Tampilkan Data &amp; Notifikasi Sukses">
+      <bpmn:incoming>Flow_MasterSaved</bpmn:incoming>
+      <bpmn:incoming>Flow_PhotoNo</bpmn:incoming>
+      <bpmn:incoming>Flow_PhotoSaved</bpmn:incoming>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:endEvent id="EndEvent_AssetSuccess" name="Data Berhasil Tersimpan">
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:userTask id="Task_ClickLogout" name="Klik Tombol Keluar (Logout)">
+      <bpmn:incoming>Flow_ToLogout</bpmn:incoming>
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- Flow Nodes Lane 2 (Backend API) -->
+    <bpmn:serviceTask id="Task_ThrottleCheck" name="Periksa Rate Limit (5 req/min)">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_Throttle" name="Batas Terlampaui?">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_ThrottleExceeded</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ThrottleOK</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:endEvent id="EndEvent_Throttle" name="Akses Ditolak (429)">
+      <bpmn:incoming>Flow_ThrottleExceeded</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:serviceTask id="Task_VerifyAuth" name="Verifikasi Password &amp; Status Aktif">
+      <bpmn:incoming>Flow_ThrottleOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_AuthValid" name="Kredensial Valid?">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_AuthFail</bpmn:outgoing>
+      <bpmn:outgoing>Flow_AuthSuccess</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:endEvent id="EndEvent_AuthFail" name="Login Gagal (401/403)">
+      <bpmn:incoming>Flow_AuthFail</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:serviceTask id="Task_IssueToken" name="Terbitkan Sanctum Bearer Token">
+      <bpmn:incoming>Flow_AuthSuccess</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_ValidateMaster" name="Validasi FormRequest (Kode, Nama Unik)">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_MasterValid" name="Validasi Lolos?">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_MasterInvalid</bpmn:outgoing>
+      <bpmn:outgoing>Flow_MasterValid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_SaveMaster" name="Simpan / Hapus Data Master (Cek FK 409)">
+      <bpmn:incoming>Flow_MasterValid</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_ValidateAsset" name="Validasi FormRequest Aset (Kode Unik, FK)">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_AssetTransaction" name="Buka Transaksi DB &amp; Auto-UUID qr_token">
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_AutoRecordHistory" name="Pencatatan Otomatis Jejak Audit (asset_histories)">
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_UploadPhoto" name="Unggah Foto?">
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_PhotoYes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_PhotoNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_ProcessPhoto" name="Kunci Baris (lockForUpdate) &amp; Simpan Berkas">
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_RevokeToken" name="Revokasi Sanctum Token Aktif">
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:outgoing>Flow_20</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_Logout" name="Sesi Berhasil Diakhiri">
+      <bpmn:incoming>Flow_20</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Flow Nodes Lane 3 (Database & Storage) -->
+    <bpmn:serviceTask id="Task_DBUsers" name="Kueri &amp; Token Storage (users, personal_access_tokens)">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_DBMaster" name="Penyimpanan Master (categories, locations, persons)">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_MasterSaved</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_DBAssets" name="Commit Aset &amp; Riwayat (assets, asset_histories)">
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_PhotoSaved</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_FSPhotos" name="Disk Public Storage (storage/app/public/asset-photos)">
+    </bpmn:serviceTask>
+
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Admin" targetRef="Task_InputLogin" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_InputLogin" targetRef="Task_ThrottleCheck" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_ThrottleCheck" targetRef="Gateway_Throttle" />
+    <bpmn:sequenceFlow id="Flow_ThrottleExceeded" name="Ya" sourceRef="Gateway_Throttle" targetRef="EndEvent_Throttle" />
+    <bpmn:sequenceFlow id="Flow_ThrottleOK" name="Tidak" sourceRef="Gateway_Throttle" targetRef="Task_VerifyAuth" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_VerifyAuth" targetRef="Gateway_AuthValid" />
+    <bpmn:sequenceFlow id="Flow_AuthFail" name="Tidak" sourceRef="Gateway_AuthValid" targetRef="EndEvent_AuthFail" />
+    <bpmn:sequenceFlow id="Flow_AuthSuccess" name="Ya" sourceRef="Gateway_AuthValid" targetRef="Task_IssueToken" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_IssueToken" targetRef="Task_DBUsers" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_DBUsers" targetRef="Task_DashboardMenu" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_DashboardMenu" targetRef="Gateway_MenuChoice" />
+    <bpmn:sequenceFlow id="Flow_ToMaster" name="Master Data" sourceRef="Gateway_MenuChoice" targetRef="Task_InputMaster" />
+    <bpmn:sequenceFlow id="Flow_ToAsset" name="Kelola Aset" sourceRef="Gateway_MenuChoice" targetRef="Task_InputAsset" />
+    <bpmn:sequenceFlow id="Flow_ToLogout" name="Logout" sourceRef="Gateway_MenuChoice" targetRef="Task_ClickLogout" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_InputMaster" targetRef="Task_ValidateMaster" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_ValidateMaster" targetRef="Gateway_MasterValid" />
+    <bpmn:sequenceFlow id="Flow_MasterInvalid" name="Gagal (422)" sourceRef="Gateway_MasterValid" targetRef="Task_InputMaster" />
+    <bpmn:sequenceFlow id="Flow_MasterValid" name="Lolos" sourceRef="Gateway_MasterValid" targetRef="Task_SaveMaster" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Task_SaveMaster" targetRef="Task_DBMaster" />
+    <bpmn:sequenceFlow id="Flow_MasterSaved" sourceRef="Task_DBMaster" targetRef="Task_ShowSuccess" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Task_InputAsset" targetRef="Task_ValidateAsset" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Task_ValidateAsset" targetRef="Task_AssetTransaction" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Task_AssetTransaction" targetRef="Task_AutoRecordHistory" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Task_AutoRecordHistory" targetRef="Gateway_UploadPhoto" />
+    <bpmn:sequenceFlow id="Flow_PhotoYes" name="Ya" sourceRef="Gateway_UploadPhoto" targetRef="Task_SelectPhoto" />
+    <bpmn:sequenceFlow id="Flow_PhotoNo" name="Tidak" sourceRef="Gateway_UploadPhoto" targetRef="Task_ShowSuccess" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Task_SelectPhoto" targetRef="Task_ProcessPhoto" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Task_ProcessPhoto" targetRef="Task_DBAssets" />
+    <bpmn:sequenceFlow id="Flow_PhotoSaved" sourceRef="Task_DBAssets" targetRef="Task_ShowSuccess" />
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Task_ShowSuccess" targetRef="EndEvent_AssetSuccess" />
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Task_ClickLogout" targetRef="Task_RevokeToken" />
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Task_RevokeToken" targetRef="EndEvent_Logout" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_AdminIT">
+    <bpmndi:BPMNPlane id="BPMNPlane_AdminIT" bpmnElement="Collaboration_AdminIT">
+      <!-- Pool Shape -->
+      <bpmndi:BPMNShape id="Participant_AdminIT_di" bpmnElement="Participant_AdminIT" isHorizontal="true">
+        <dc:Bounds x="150" y="80" width="2480" height="740" />
+      </bpmndi:BPMNShape>
+
+      <!-- Lane Shapes -->
+      <bpmndi:BPMNShape id="Lane_Admin_di" bpmnElement="Lane_Admin" isHorizontal="true">
+        <dc:Bounds x="180" y="80" width="2450" height="230" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Backend_di" bpmnElement="Lane_Backend" isHorizontal="true">
+        <dc:Bounds x="180" y="310" width="2450" height="270" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Database_di" bpmnElement="Lane_Database" isHorizontal="true">
+        <dc:Bounds x="180" y="580" width="2450" height="240" />
+      </bpmndi:BPMNShape>
+
+      <!-- Lane 1 Elements (Admin User) -->
+      <bpmndi:BPMNShape id="StartEvent_Admin_di" bpmnElement="StartEvent_Admin">
+        <dc:Bounds x="232" y="177" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="207" y="220" width="87" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_InputLogin_di" bpmnElement="Task_InputLogin">
+        <dc:Bounds x="310" y="155" width="120" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_DashboardMenu_di" bpmnElement="Task_DashboardMenu">
+        <dc:Bounds x="860" y="155" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_MenuChoice_di" bpmnElement="Gateway_MenuChoice" isMarkerVisible="true">
+        <dc:Bounds x="1035" y="170" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1027" y="146" width="67" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_InputMaster_di" bpmnElement="Task_InputMaster">
+        <dc:Bounds x="1140" y="105" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_InputAsset_di" bpmnElement="Task_InputAsset">
+        <dc:Bounds x="1140" y="215" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_SelectPhoto_di" bpmnElement="Task_SelectPhoto">
+        <dc:Bounds x="1805" y="155" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_ShowSuccess_di" bpmnElement="Task_ShowSuccess">
+        <dc:Bounds x="2140" y="155" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="EndEvent_AssetSuccess_di" bpmnElement="EndEvent_AssetSuccess">
+        <dc:Bounds x="2332" y="177" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2316" y="220" width="68" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_ClickLogout_di" bpmnElement="Task_ClickLogout">
+        <dc:Bounds x="1140" y="10" width="120" height="60" />
+      </bpmndi:BPMNShape>
+
+      <!-- Lane 2 Elements (Backend API) -->
+      <bpmndi:BPMNShape id="Task_ThrottleCheck_di" bpmnElement="Task_ThrottleCheck">
+        <dc:Bounds x="310" y="370" width="120" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_Throttle_di" bpmnElement="Gateway_Throttle" isMarkerVisible="true">
+        <dc:Bounds x="475" y="385" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="456" y="361" width="88" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="EndEvent_Throttle_di" bpmnElement="EndEvent_Throttle">
+        <dc:Bounds x="482" y="482" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="466" y="525" width="68" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_VerifyAuth_di" bpmnElement="Task_VerifyAuth">
+        <dc:Bounds x="570" y="370" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_AuthValid_di" bpmnElement="Gateway_AuthValid" isMarkerVisible="true">
+        <dc:Bounds x="745" y="385" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="729" y="361" width="82" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="EndEvent_AuthFail_di" bpmnElement="EndEvent_AuthFail">
+        <dc:Bounds x="752" y="482" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="739" y="525" width="63" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_IssueToken_di" bpmnElement="Task_IssueToken">
+        <dc:Bounds x="860" y="370" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_ValidateMaster_di" bpmnElement="Task_ValidateMaster">
+        <dc:Bounds x="1140" y="350" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_MasterValid_di" bpmnElement="Gateway_MasterValid" isMarkerVisible="true">
+        <dc:Bounds x="1315" y="365" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1304" y="341" width="72" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_SaveMaster_di" bpmnElement="Task_SaveMaster">
+        <dc:Bounds x="1410" y="350" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_ValidateAsset_di" bpmnElement="Task_ValidateAsset">
+        <dc:Bounds x="1310" y="470" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_AssetTransaction_di" bpmnElement="Task_AssetTransaction">
+        <dc:Bounds x="1480" y="470" width="140" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_AutoRecordHistory_di" bpmnElement="Task_AutoRecordHistory">
+        <dc:Bounds x="1660" y="470" width="140" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_UploadPhoto_di" bpmnElement="Gateway_UploadPhoto" isMarkerVisible="true">
+        <dc:Bounds x="1845" y="485" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1836" y="542" width="69" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_ProcessPhoto_di" bpmnElement="Task_ProcessPhoto">
+        <dc:Bounds x="1950" y="470" width="140" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_RevokeToken_di" bpmnElement="Task_RevokeToken">
+        <dc:Bounds x="1310" y="10" width="130" height="60" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="EndEvent_Logout_di" bpmnElement="EndEvent_Logout">
+        <dc:Bounds x="1492" y="22" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1476" y="65" width="68" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <!-- Lane 3 Elements (Database & Storage) -->
+      <bpmndi:BPMNShape id="Task_DBUsers_di" bpmnElement="Task_DBUsers">
+        <dc:Bounds x="860" y="650" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_DBMaster_di" bpmnElement="Task_DBMaster">
+        <dc:Bounds x="1410" y="650" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_DBAssets_di" bpmnElement="Task_DBAssets">
+        <dc:Bounds x="1950" y="650" width="140" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_FSPhotos_di" bpmnElement="Task_FSPhotos">
+        <dc:Bounds x="2140" y="650" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <!-- Edges (Sequence Flows with Waypoints) -->
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="268" y="195" />
+        <di:waypoint x="310" y="195" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="370" y="235" />
+        <di:waypoint x="370" y="370" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="430" y="410" />
+        <di:waypoint x="475" y="410" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_ThrottleExceeded_di" bpmnElement="Flow_ThrottleExceeded">
+        <di:waypoint x="500" y="435" />
+        <di:waypoint x="500" y="482" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="508" y="456" width="14" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_ThrottleOK_di" bpmnElement="Flow_ThrottleOK">
+        <di:waypoint x="525" y="410" />
+        <di:waypoint x="570" y="410" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="534" y="392" width="28" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="700" y="410" />
+        <di:waypoint x="745" y="410" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_AuthFail_di" bpmnElement="Flow_AuthFail">
+        <di:waypoint x="770" y="435" />
+        <di:waypoint x="770" y="482" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="771" y="456" width="28" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_AuthSuccess_di" bpmnElement="Flow_AuthSuccess">
+        <di:waypoint x="795" y="410" />
+        <di:waypoint x="860" y="410" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="821" y="392" width="14" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="925" y="450" />
+        <di:waypoint x="925" y="650" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="925" y="650" />
+        <di:waypoint x="925" y="235" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="990" y="195" />
+        <di:waypoint x="1035" y="195" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_ToMaster_di" bpmnElement="Flow_ToMaster">
+        <di:waypoint x="1060" y="170" />
+        <di:waypoint x="1060" y="145" />
+        <di:waypoint x="1140" y="145" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1065" y="128" width="61" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_ToAsset_di" bpmnElement="Flow_ToAsset">
+        <di:waypoint x="1060" y="220" />
+        <di:waypoint x="1060" y="255" />
+        <di:waypoint x="1140" y="255" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1067" y="238" width="56" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_ToLogout_di" bpmnElement="Flow_ToLogout">
+        <di:waypoint x="1060" y="170" />
+        <di:waypoint x="1060" y="40" />
+        <di:waypoint x="1140" y="40" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1063" y="23" width="35" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1205" y="185" />
+        <di:waypoint x="1205" y="350" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1270" y="390" />
+        <di:waypoint x="1315" y="390" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_MasterInvalid_di" bpmnElement="Flow_MasterInvalid">
+        <di:waypoint x="1340" y="365" />
+        <di:waypoint x="1340" y="165" />
+        <di:waypoint x="1270" y="165" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1345" y="253" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_MasterValid_di" bpmnElement="Flow_MasterValid">
+        <di:waypoint x="1365" y="390" />
+        <di:waypoint x="1410" y="390" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1374" y="372" width="28" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1475" y="430" />
+        <di:waypoint x="1475" y="650" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_MasterSaved_di" bpmnElement="Flow_MasterSaved">
+        <di:waypoint x="1540" y="690" />
+        <di:waypoint x="2205" y="690" />
+        <di:waypoint x="2205" y="235" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="1270" y="255" />
+        <di:waypoint x="1290" y="255" />
+        <di:waypoint x="1290" y="510" />
+        <di:waypoint x="1310" y="510" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="1440" y="510" />
+        <di:waypoint x="1480" y="510" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="1620" y="510" />
+        <di:waypoint x="1660" y="510" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="1800" y="510" />
+        <di:waypoint x="1845" y="510" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_PhotoYes_di" bpmnElement="Flow_PhotoYes">
+        <di:waypoint x="1870" y="485" />
+        <di:waypoint x="1870" y="235" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1878" y="357" width="14" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_PhotoNo_di" bpmnElement="Flow_PhotoNo">
+        <di:waypoint x="1895" y="510" />
+        <di:waypoint x="2170" y="510" />
+        <di:waypoint x="2170" y="235" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2020" y="492" width="28" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="1935" y="195" />
+        <di:waypoint x="2020" y="195" />
+        <di:waypoint x="2020" y="470" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="2020" y="550" />
+        <di:waypoint x="2020" y="650" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_PhotoSaved_di" bpmnElement="Flow_PhotoSaved">
+        <di:waypoint x="2090" y="690" />
+        <di:waypoint x="2180" y="690" />
+        <di:waypoint x="2180" y="235" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <di:waypoint x="2270" y="195" />
+        <di:waypoint x="2332" y="195" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
+        <di:waypoint x="1260" y="40" />
+        <di:waypoint x="1310" y="40" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
+        <di:waypoint x="1440" y="40" />
+        <di:waypoint x="1492" y="40" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

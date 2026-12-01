@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_PublicScan"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="Camunda Modeler / Antigravity"
+                  exporterVersion="5.0">
+  <bpmn:collaboration id="Collaboration_PublicScan">
+    <bpmn:participant id="Participant_PublicScan" name="Layanan Scan QR Publik Aset Inventaris HO" processRef="Process_PublicQRScan" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_PublicQRScan" name="Pemindaian QR Code oleh Pengguna Umum" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_PublicScan">
+      <bpmn:lane id="Lane_GuestUser" name="Pengguna Umum / Smartphone (Kamera &amp; Web Browser)">
+        <bpmn:flowNodeRef>StartEvent_ScanQR</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ScanLabelFisik</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_TampilProfilPublik</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_PublicViewed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Scan404</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Scan429</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_PublicAPI" name="Public API Backend (PublicAssetScanController)">
+        <bpmn:flowNodeRef>Task_ThrottleCheck</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ThrottlePublic</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ValidateUUIDPattern</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_UUIDPattern</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_QueryActiveAsset</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AssetFound</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_FormatPublicResource</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_PublicStorage" name="Database MySQL (assets, photos) &amp; Storage">
+        <bpmn:flowNodeRef>DataStoreReference_MySQLPublic</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="StartEvent_ScanQR" name="Mulai Pindai Label QR">
+      <bpmn:outgoing>Flow_P1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="Task_ScanLabelFisik" name="Pindai QR Fisik Unit via Kamera HP">
+      <bpmn:incoming>Flow_P1</bpmn:incoming>
+      <bpmn:outgoing>Flow_P2</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="Task_ThrottleCheck" name="Periksa Rate Limit IP (60 req/min)">
+      <bpmn:incoming>Flow_P2</bpmn:incoming>
+      <bpmn:outgoing>Flow_P3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_ThrottlePublic" name="IP Aman?">
+      <bpmn:incoming>Flow_P3</bpmn:incoming>
+      <bpmn:outgoing>Flow_ThrottlePublicOK</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ThrottlePublicExceeded</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_ValidateUUIDPattern" name="Validasi Pola Regex UUID v4 (36 Karakter)">
+      <bpmn:incoming>Flow_ThrottlePublicOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_P4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_UUIDPattern" name="Pola Valid?">
+      <bpmn:incoming>Flow_P4</bpmn:incoming>
+      <bpmn:outgoing>Flow_UUIDOK</bpmn:outgoing>
+      <bpmn:outgoing>Flow_UUIDInvalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_QueryActiveAsset" name="Kueri Aset Aktif &amp; Eager Load Relasi">
+      <bpmn:incoming>Flow_UUIDOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_P5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_AssetFound" name="Aset Ada &amp; Tidak Terhapus?">
+      <bpmn:incoming>Flow_P5</bpmn:incoming>
+      <bpmn:outgoing>Flow_AssetFoundOK</bpmn:outgoing>
+      <bpmn:outgoing>Flow_AssetNotFound</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_FormatPublicResource" name="Transformasi ke PublicAssetScanResource">
+      <bpmn:incoming>Flow_AssetFoundOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_P6</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="Task_TampilProfilPublik" name="Tampilkan Profil Publik Aset, Lokasi, PIC, &amp; Foto">
+      <bpmn:incoming>Flow_P6</bpmn:incoming>
+      <bpmn:outgoing>Flow_P7</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:endEvent id="EndEvent_PublicViewed" name="Informasi Publik Ditampilkan">
+      <bpmn:incoming>Flow_P7</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:endEvent id="EndEvent_Scan404" name="Aset Tidak Ditemukan / 404">
+      <bpmn:incoming>Flow_UUIDInvalid</bpmn:incoming>
+      <bpmn:incoming>Flow_AssetNotFound</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:endEvent id="EndEvent_Scan429" name="Terlalu Banyak Permintaan / 429">
+      <bpmn:incoming>Flow_ThrottlePublicExceeded</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="Flow_P1" sourceRef="StartEvent_ScanQR" targetRef="Task_ScanLabelFisik" />
+    <bpmn:sequenceFlow id="Flow_P2" sourceRef="Task_ScanLabelFisik" targetRef="Task_ThrottleCheck" />
+    <bpmn:sequenceFlow id="Flow_P3" sourceRef="Task_ThrottleCheck" targetRef="Gateway_ThrottlePublic" />
+    <bpmn:sequenceFlow id="Flow_ThrottlePublicOK" name="Ya" sourceRef="Gateway_ThrottlePublic" targetRef="Task_ValidateUUIDPattern" />
+    <bpmn:sequenceFlow id="Flow_ThrottlePublicExceeded" name="Tidak" sourceRef="Gateway_ThrottlePublic" targetRef="EndEvent_Scan429" />
+    <bpmn:sequenceFlow id="Flow_P4" sourceRef="Task_ValidateUUIDPattern" targetRef="Gateway_UUIDPattern" />
+    <bpmn:sequenceFlow id="Flow_UUIDOK" name="Ya" sourceRef="Gateway_UUIDPattern" targetRef="Task_QueryActiveAsset" />
+    <bpmn:sequenceFlow id="Flow_UUIDInvalid" name="Bukan UUID" sourceRef="Gateway_UUIDPattern" targetRef="EndEvent_Scan404" />
+    <bpmn:sequenceFlow id="Flow_P5" sourceRef="Task_QueryActiveAsset" targetRef="Gateway_AssetFound" />
+    <bpmn:sequenceFlow id="Flow_AssetFoundOK" name="Ada" sourceRef="Gateway_AssetFound" targetRef="Task_FormatPublicResource" />
+    <bpmn:sequenceFlow id="Flow_AssetNotFound" name="Nihil" sourceRef="Gateway_AssetFound" targetRef="EndEvent_Scan404" />
+    <bpmn:sequenceFlow id="Flow_P6" sourceRef="Task_FormatPublicResource" targetRef="Task_TampilProfilPublik" />
+    <bpmn:sequenceFlow id="Flow_P7" sourceRef="Task_TampilProfilPublik" targetRef="EndEvent_PublicViewed" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Public">
+    <bpmndi:BPMNPlane id="BPMNPlane_Public" bpmnElement="Collaboration_PublicScan">
+      <bpmndi:BPMNShape id="Participant_PublicScan_di" bpmnElement="Participant_PublicScan" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1150" height="520" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_GuestUser_di" bpmnElement="Lane_GuestUser" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1120" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_PublicAPI_di" bpmnElement="Lane_PublicAPI" isHorizontal="true">
+        <dc:Bounds x="190" y="260" width="1120" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_PublicStorage_di" bpmnElement="Lane_PublicStorage" isHorizontal="true">
+        <dc:Bounds x="190" y="480" width="1120" height="120" />
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

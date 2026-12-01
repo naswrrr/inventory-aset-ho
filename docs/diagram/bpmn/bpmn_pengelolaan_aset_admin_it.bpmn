@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_InventarisAdmin"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="Camunda Modeler / Antigravity"
+                  exporterVersion="5.0">
+  <bpmn:collaboration id="Collaboration_AdminIT">
+    <bpmn:participant id="Participant_SistemInventaris" name="Sistem Inventaris Aset HO - Pengelolaan Admin IT" processRef="Process_PengelolaanAsetAdminIT" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_PengelolaanAsetAdminIT" name="Pengelolaan Aset oleh Admin IT" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_AdminIT">
+      <bpmn:lane id="Lane_AdminUser" name="Administrator IT (Frontend React)">
+        <bpmn:flowNodeRef>StartEvent_Admin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_InputLogin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_PilihMenu</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_InputDataAset</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_UnggahFoto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_KelolaMaster</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_BackendAPI" name="Backend API Laravel 13 (Sanctum)">
+        <bpmn:flowNodeRef>Task_ValidasiThrottle</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ThrottleCheck</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_VerifikasiAkun</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AuthSuccess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_TerbitkanToken</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ValidasiFormRequest</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_EksekusiDBTransaction</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_AutoGenerateUUID</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RekamAssetHistory</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ProsesUnggahFoto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Success</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_AuthFailed</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_DatabaseStorage" name="Database MySQL &amp; Disk Storage">
+        <bpmn:flowNodeRef>DataStoreReference_MySQL</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="StartEvent_Admin" name="Mulai Akses Portal">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="Task_InputLogin" name="Input Email &amp; Password">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="Task_ValidasiThrottle" name="Cek Rate Limit (5 req/min)">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_ThrottleCheck" name="Dalam Batas?">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_ThrottleOK</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ThrottleExceeded</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_VerifikasiAkun" name="Verifikasi Password &amp; Akun Aktif">
+      <bpmn:incoming>Flow_ThrottleOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_AuthSuccess" name="Kredensial Valid?">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_AuthOK</bpmn:outgoing>
+      <bpmn:outgoing>Flow_AuthNOK</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_TerbitkanToken" name="Terbitkan Sanctum Bearer Token">
+      <bpmn:incoming>Flow_AuthOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="Task_PilihMenu" name="Pilih Menu Navigasi (Dashboard / Master / Aset)">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToAset</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ToMaster</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="Task_InputDataAset" name="Input Data Aset &amp; Spesifikasi">
+      <bpmn:incoming>Flow_ToAset</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="Task_ValidasiFormRequest" name="Validasi FormRequest (Kode Unik, Kategori, Lokasi)">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_EksekusiDBTransaction" name="Buka Transaksi DB (DB::transaction)">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_AutoGenerateUUID" name="Auto-Generate UUID v4 (qr_token)">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_RekamAssetHistory" name="Pencatatan Audit Trail ke asset_histories">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="Task_UnggahFoto" name="Unggah Foto Aset &amp; Tentukan Foto Utama">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="Task_ProsesUnggahFoto" name="Simpan Foto ke Storage &amp; Sinkronisasi Primary Flag">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:userTask id="Task_KelolaMaster" name="Kelola Kategori / Lokasi / PIC (CRUD &amp; Cek FK 409)">
+      <bpmn:incoming>Flow_ToMaster</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:endEvent id="EndEvent_Success" name="Data Berhasil Tersimpan &amp; Selesai">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:endEvent id="EndEvent_AuthFailed" name="Akses Ditolak (401/403/429)">
+      <bpmn:incoming>Flow_ThrottleExceeded</bpmn:incoming>
+      <bpmn:incoming>Flow_AuthNOK</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Admin" targetRef="Task_InputLogin" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_InputLogin" targetRef="Task_ValidasiThrottle" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_ValidasiThrottle" targetRef="Gateway_ThrottleCheck" />
+    <bpmn:sequenceFlow id="Flow_ThrottleExceeded" name="Tidak" sourceRef="Gateway_ThrottleCheck" targetRef="EndEvent_AuthFailed" />
+    <bpmn:sequenceFlow id="Flow_ThrottleOK" name="Ya" sourceRef="Gateway_ThrottleCheck" targetRef="Task_VerifikasiAkun" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_VerifikasiAkun" targetRef="Gateway_AuthSuccess" />
+    <bpmn:sequenceFlow id="Flow_AuthNOK" name="Tidak Valid" sourceRef="Gateway_AuthSuccess" targetRef="EndEvent_AuthFailed" />
+    <bpmn:sequenceFlow id="Flow_AuthOK" name="Valid" sourceRef="Gateway_AuthSuccess" targetRef="Task_TerbitkanToken" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_TerbitkanToken" targetRef="Task_PilihMenu" />
+    <bpmn:sequenceFlow id="Flow_ToAset" name="Kelola Aset" sourceRef="Task_PilihMenu" targetRef="Task_InputDataAset" />
+    <bpmn:sequenceFlow id="Flow_ToMaster" name="Kelola Master" sourceRef="Task_PilihMenu" targetRef="Task_KelolaMaster" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_InputDataAset" targetRef="Task_ValidasiFormRequest" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_ValidasiFormRequest" targetRef="Task_EksekusiDBTransaction" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_EksekusiDBTransaction" targetRef="Task_AutoGenerateUUID" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_AutoGenerateUUID" targetRef="Task_RekamAssetHistory" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_RekamAssetHistory" targetRef="Task_UnggahFoto" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Task_UnggahFoto" targetRef="Task_ProsesUnggahFoto" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Task_ProsesUnggahFoto" targetRef="EndEvent_Success" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Task_KelolaMaster" targetRef="EndEvent_Success" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_AdminIT">
+      <bpmndi:BPMNShape id="Participant_SistemInventaris_di" bpmnElement="Participant_SistemInventaris" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="1280" height="600" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_AdminUser_di" bpmnElement="Lane_AdminUser" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1250" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_BackendAPI_di" bpmnElement="Lane_BackendAPI" isHorizontal="true">
+        <dc:Bounds x="190" y="280" width="1250" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_DatabaseStorage_di" bpmnElement="Lane_DatabaseStorage" isHorizontal="true">
+        <dc:Bounds x="190" y="520" width="1250" height="160" />
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

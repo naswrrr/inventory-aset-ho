@@ -1,0 +1,337 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_PublicScan_Bizagi"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="Bizagi Modeler"
+                  exporterVersion="4.0">
+  <bpmn:collaboration id="Collaboration_PublicScan">
+    <bpmn:participant id="Participant_PublicScan" name="Layanan Scan QR Publik Aset Inventaris HO" processRef="Process_PublicScan" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_PublicScan" name="Pemindaian QR Code oleh Pengguna Umum" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_PublicScan">
+      <bpmn:lane id="Lane_Guest" name="Pengguna Umum / Smartphone (Kamera &amp; Web Browser)">
+        <bpmn:flowNodeRef>StartEvent_Scan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ScanFisik</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_DisplayPublicUI</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_SuccessScan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_RateLimit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_NotFound</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_PublicAPI" name="Public API Backend (PublicAssetScanController)">
+        <bpmn:flowNodeRef>Task_ReceiveToken</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CheckThrottle</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ThrottlePublic</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ValidateUUID</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_UUIDValid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_QueryAsset</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AssetFound</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SanitizeResource</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_PublicStorage" name="Database MySQL (assets, photos) &amp; Storage">
+        <bpmn:flowNodeRef>Task_DBQueryAsset</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <!-- Lane 1 (Guest User) -->
+    <bpmn:startEvent id="StartEvent_Scan" name="Mulai Pindai QR Label">
+      <bpmn:outgoing>Flow_P1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="Task_ScanFisik" name="Pindai Stiker QR Fisik Unit via Kamera HP">
+      <bpmn:incoming>Flow_P1</bpmn:incoming>
+      <bpmn:outgoing>Flow_P2</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="Task_DisplayPublicUI" name="Tampilkan Detail Publik Aset, Lokasi, PIC, &amp; Foto">
+      <bpmn:incoming>Flow_P8</bpmn:incoming>
+      <bpmn:outgoing>Flow_P9</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:endEvent id="EndEvent_SuccessScan" name="Informasi Publik Ditampilkan">
+      <bpmn:incoming>Flow_P9</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:endEvent id="EndEvent_RateLimit" name="Akses Dibatasi (429)">
+      <bpmn:incoming>Flow_ThrottleExceeded</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:endEvent id="EndEvent_NotFound" name="Aset Tidak Ditemukan / QR Rusak (404)">
+      <bpmn:incoming>Flow_UUIDInvalid</bpmn:incoming>
+      <bpmn:incoming>Flow_AssetNotFound</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Lane 2 (Public API) -->
+    <bpmn:serviceTask id="Task_ReceiveToken" name="Terima Request GET /api/public/scan/{qr_token}">
+      <bpmn:incoming>Flow_P2</bpmn:incoming>
+      <bpmn:outgoing>Flow_P3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_CheckThrottle" name="Periksa Throttle IP (Maks 60 req/min)">
+      <bpmn:incoming>Flow_P3</bpmn:incoming>
+      <bpmn:outgoing>Flow_P4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_ThrottlePublic" name="IP Aman?">
+      <bpmn:incoming>Flow_P4</bpmn:incoming>
+      <bpmn:outgoing>Flow_ThrottleExceeded</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ThrottleOK</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_ValidateUUID" name="Validasi Pola Regex UUID v4 (36 Karakter)">
+      <bpmn:incoming>Flow_ThrottleOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_P5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_UUIDValid" name="Pola Valid?">
+      <bpmn:incoming>Flow_P5</bpmn:incoming>
+      <bpmn:outgoing>Flow_UUIDInvalid</bpmn:outgoing>
+      <bpmn:outgoing>Flow_UUIDOK</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_QueryAsset" name="Kueri Aset &amp; Eager Load Relasi">
+      <bpmn:incoming>Flow_UUIDOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_P6</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_AssetFound" name="Aset Ada &amp; Aktif?">
+      <bpmn:incoming>Flow_P7</bpmn:incoming>
+      <bpmn:outgoing>Flow_AssetNotFound</bpmn:outgoing>
+      <bpmn:outgoing>Flow_AssetFoundOK</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_SanitizeResource" name="Transformasi ke PublicAssetScanResource">
+      <bpmn:incoming>Flow_AssetFoundOK</bpmn:incoming>
+      <bpmn:outgoing>Flow_P8</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Lane 3 (Database & Storage) -->
+    <bpmn:serviceTask id="Task_DBQueryAsset" name="Kueri: assets WHERE qr_token = ? AND deleted_at IS NULL">
+      <bpmn:incoming>Flow_P6</bpmn:incoming>
+      <bpmn:outgoing>Flow_P7</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="Flow_P1" sourceRef="StartEvent_Scan" targetRef="Task_ScanFisik" />
+    <bpmn:sequenceFlow id="Flow_P2" sourceRef="Task_ScanFisik" targetRef="Task_ReceiveToken" />
+    <bpmn:sequenceFlow id="Flow_P3" sourceRef="Task_ReceiveToken" targetRef="Task_CheckThrottle" />
+    <bpmn:sequenceFlow id="Flow_P4" sourceRef="Task_CheckThrottle" targetRef="Gateway_ThrottlePublic" />
+    <bpmn:sequenceFlow id="Flow_ThrottleExceeded" name="Tidak (429)" sourceRef="Gateway_ThrottlePublic" targetRef="EndEvent_RateLimit" />
+    <bpmn:sequenceFlow id="Flow_ThrottleOK" name="Ya" sourceRef="Gateway_ThrottlePublic" targetRef="Task_ValidateUUID" />
+    <bpmn:sequenceFlow id="Flow_P5" sourceRef="Task_ValidateUUID" targetRef="Gateway_UUIDValid" />
+    <bpmn:sequenceFlow id="Flow_UUIDInvalid" name="Format Salah" sourceRef="Gateway_UUIDValid" targetRef="EndEvent_NotFound" />
+    <bpmn:sequenceFlow id="Flow_UUIDOK" name="Valid" sourceRef="Gateway_UUIDValid" targetRef="Task_QueryAsset" />
+    <bpmn:sequenceFlow id="Flow_P6" sourceRef="Task_QueryAsset" targetRef="Task_DBQueryAsset" />
+    <bpmn:sequenceFlow id="Flow_P7" sourceRef="Task_DBQueryAsset" targetRef="Gateway_AssetFound" />
+    <bpmn:sequenceFlow id="Flow_AssetNotFound" name="Nihil / Terhapus" sourceRef="Gateway_AssetFound" targetRef="EndEvent_NotFound" />
+    <bpmn:sequenceFlow id="Flow_AssetFoundOK" name="Ditemukan" sourceRef="Gateway_AssetFound" targetRef="Task_SanitizeResource" />
+    <bpmn:sequenceFlow id="Flow_P8" sourceRef="Task_SanitizeResource" targetRef="Task_DisplayPublicUI" />
+    <bpmn:sequenceFlow id="Flow_P9" sourceRef="Task_DisplayPublicUI" targetRef="EndEvent_SuccessScan" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_PublicScan">
+    <bpmndi:BPMNPlane id="BPMNPlane_PublicScan" bpmnElement="Collaboration_PublicScan">
+      <!-- Pool Shape -->
+      <bpmndi:BPMNShape id="Participant_PublicScan_di" bpmnElement="Participant_PublicScan" isHorizontal="true">
+        <dc:Bounds x="150" y="80" width="1620" height="630" />
+      </bpmndi:BPMNShape>
+
+      <!-- Lane Shapes -->
+      <bpmndi:BPMNShape id="Lane_Guest_di" bpmnElement="Lane_Guest" isHorizontal="true">
+        <dc:Bounds x="180" y="80" width="1590" height="210" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_PublicAPI_di" bpmnElement="Lane_PublicAPI" isHorizontal="true">
+        <dc:Bounds x="180" y="290" width="1590" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_PublicStorage_di" bpmnElement="Lane_PublicStorage" isHorizontal="true">
+        <dc:Bounds x="180" y="530" width="1590" height="180" />
+      </bpmndi:BPMNShape>
+
+      <!-- Lane 1 Elements (Guest User) -->
+      <bpmndi:BPMNShape id="StartEvent_Scan_di" bpmnElement="StartEvent_Scan">
+        <dc:Bounds x="232" y="162" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="210" y="205" width="81" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_ScanFisik_di" bpmnElement="Task_ScanFisik">
+        <dc:Bounds x="320" y="140" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_DisplayPublicUI_di" bpmnElement="Task_DisplayPublicUI">
+        <dc:Bounds x="1380" y="140" width="140" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="EndEvent_SuccessScan_di" bpmnElement="EndEvent_SuccessScan">
+        <dc:Bounds x="1582" y="162" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1561" y="205" width="79" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="EndEvent_RateLimit_di" bpmnElement="EndEvent_RateLimit">
+        <dc:Bounds x="657" y="162" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="639" y="132" width="73" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="EndEvent_NotFound_di" bpmnElement="EndEvent_NotFound">
+        <dc:Bounds x="1047" y="162" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1024" y="125" width="83" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <!-- Lane 2 Elements (Public API) -->
+      <bpmndi:BPMNShape id="Task_ReceiveToken_di" bpmnElement="Task_ReceiveToken">
+        <dc:Bounds x="320" y="340" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_CheckThrottle_di" bpmnElement="Task_CheckThrottle">
+        <dc:Bounds x="490" y="340" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_ThrottlePublic_di" bpmnElement="Gateway_ThrottlePublic" isMarkerVisible="true">
+        <dc:Bounds x="650" y="355" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="652" y="412" width="47" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_ValidateUUID_di" bpmnElement="Task_ValidateUUID">
+        <dc:Bounds x="740" y="340" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_UUIDValid_di" bpmnElement="Gateway_UUIDValid" isMarkerVisible="true">
+        <dc:Bounds x="910" y="355" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="908" y="412" width="55" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_QueryAsset_di" bpmnElement="Task_QueryAsset">
+        <dc:Bounds x="1000" y="340" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Gateway_AssetFound_di" bpmnElement="Gateway_AssetFound" isMarkerVisible="true">
+        <dc:Bounds x="1170" y="355" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1153" y="412" width="85" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Task_SanitizeResource_di" bpmnElement="Task_SanitizeResource">
+        <dc:Bounds x="1260" y="340" width="140" height="80" />
+      </bpmndi:BPMNShape>
+
+      <!-- Lane 3 Elements (Database) -->
+      <bpmndi:BPMNShape id="Task_DBQueryAsset_di" bpmnElement="Task_DBQueryAsset">
+        <dc:Bounds x="1000" y="580" width="130" height="80" />
+      </bpmndi:BPMNShape>
+
+      <!-- Edges (Sequence Flows with Waypoints) -->
+      <bpmndi:BPMNEdge id="Flow_P1_di" bpmnElement="Flow_P1">
+        <di:waypoint x="268" y="180" />
+        <di:waypoint x="320" y="180" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_P2_di" bpmnElement="Flow_P2">
+        <di:waypoint x="385" y="220" />
+        <di:waypoint x="385" y="340" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_P3_di" bpmnElement="Flow_P3">
+        <di:waypoint x="450" y="380" />
+        <di:waypoint x="490" y="380" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_P4_di" bpmnElement="Flow_P4">
+        <di:waypoint x="620" y="380" />
+        <di:waypoint x="650" y="380" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_ThrottleExceeded_di" bpmnElement="Flow_ThrottleExceeded">
+        <di:waypoint x="675" y="355" />
+        <di:waypoint x="675" y="198" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="679" y="274" width="56" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_ThrottleOK_di" bpmnElement="Flow_ThrottleOK">
+        <di:waypoint x="700" y="380" />
+        <di:waypoint x="740" y="380" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="713" y="362" width="14" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_P5_di" bpmnElement="Flow_P5">
+        <di:waypoint x="870" y="380" />
+        <di:waypoint x="910" y="380" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_UUIDInvalid_di" bpmnElement="Flow_UUIDInvalid">
+        <di:waypoint x="935" y="355" />
+        <di:waypoint x="935" y="180" />
+        <di:waypoint x="1047" y="180" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="939" y="265" width="67" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_UUIDOK_di" bpmnElement="Flow_UUIDOK">
+        <di:waypoint x="960" y="380" />
+        <di:waypoint x="1000" y="380" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="968" y="362" width="24" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_P6_di" bpmnElement="Flow_P6">
+        <di:waypoint x="1065" y="420" />
+        <di:waypoint x="1065" y="580" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_P7_di" bpmnElement="Flow_P7">
+        <di:waypoint x="1130" y="620" />
+        <di:waypoint x="1195" y="620" />
+        <di:waypoint x="1195" y="405" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_AssetNotFound_di" bpmnElement="Flow_AssetNotFound">
+        <di:waypoint x="1195" y="355" />
+        <di:waypoint x="1195" y="180" />
+        <di:waypoint x="1083" y="180" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1198" y="265" width="77" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_AssetFoundOK_di" bpmnElement="Flow_AssetFoundOK">
+        <di:waypoint x="1220" y="380" />
+        <di:waypoint x="1260" y="380" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1213" y="362" width="54" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_P8_di" bpmnElement="Flow_P8">
+        <di:waypoint x="1330" y="340" />
+        <di:waypoint x="1330" y="180" />
+        <di:waypoint x="1380" y="180" />
+      </bpmndi:BPMNEdge>
+
+      <bpmndi:BPMNEdge id="Flow_P9_di" bpmnElement="Flow_P9">
+        <di:waypoint x="1520" y="180" />
+        <di:waypoint x="1582" y="180" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,324 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1900 820" width="1900" height="820" style="background:#ffffff; font-family:'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <!-- Shadow Filter -->
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="1" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.08" />
+    </filter>
+    <filter id="glow-gateway" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#ca8a04" flood-opacity="0.25" />
+    </filter>
+
+    <!-- Arrow Marker -->
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+    <marker id="arrow-error" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48" />
+    </marker>
+    <marker id="arrow-success" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a" />
+    </marker>
+  </defs>
+
+  <!-- Title Banner -->
+  <rect x="20" y="15" width="1860" height="50" rx="8" fill="#0f172a" />
+  <text x="45" y="46" fill="#f8fafc" font-size="19" font-weight="700" letter-spacing="0.5">BPMN 2.0: PROSES PENGELOLAAN ASET OLEH ADMIN IT</text>
+  <text x="1855" y="45" text-anchor="end" fill="#94a3b8" font-size="13">Project: inventaris-aset-ho &bull; Model: Authentic Laravel 12 + React Architecture</text>
+
+  <!-- ================= POOL & SWIMLANES ================= -->
+  <!-- Pool Outer Box -->
+  <rect x="20" y="80" width="1860" height="715" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" />
+  
+  <!-- Pool Header (Vertical) -->
+  <path d="M 20 80 L 65 80 L 65 795 L 20 795 Z" fill="#1e293b" />
+  <text x="-437" y="47" transform="rotate(-90)" fill="#f1f5f9" font-size="15" font-weight="700" letter-spacing="1.5" text-anchor="middle">SISTEM INVENTARIS ASET KANTOR HO</text>
+
+  <!-- Lane 1: Admin IT -->
+  <rect x="65" y="80" width="1815" height="235" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1.5" />
+  <path d="M 65 80 L 105 80 L 105 315 L 65 315 Z" fill="#0284c7" />
+  <text x="-197" y="90" transform="rotate(-90)" fill="#ffffff" font-size="13" font-weight="700" letter-spacing="0.5" text-anchor="middle">LANE 1: ADMIN IT (React SPA)</text>
+
+  <!-- Lane 2: Backend API -->
+  <rect x="65" y="315" width="1815" height="245" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5" />
+  <path d="M 65 315 L 105 315 L 105 560 L 65 560 Z" fill="#059669" />
+  <text x="-437" y="90" transform="rotate(-90)" fill="#ffffff" font-size="13" font-weight="700" letter-spacing="0.5" text-anchor="middle">LANE 2: BACKEND API (Laravel 12 REST)</text>
+
+  <!-- Lane 3: Database & Storage -->
+  <rect x="65" y="560" width="1815" height="235" fill="#fffbeb" stroke="#fef3c7" stroke-width="1.5" />
+  <path d="M 65 560 L 105 560 L 105 795 L 65 795 Z" fill="#d97706" />
+  <text x="-677" y="90" transform="rotate(-90)" fill="#ffffff" font-size="13" font-weight="700" letter-spacing="0.5" text-anchor="middle">LANE 3: DATABASE &amp; STORAGE</text>
+
+  <!-- ================= NODES & ACTIVITIES ================= -->
+
+  <!-- 1. START EVENT -->
+  <circle cx="140" cy="190" r="19" fill="#22c55e" stroke="#15803d" stroke-width="2.5" filter="url(#shadow)" />
+  <polygon points="135,180 148,190 135,200" fill="#ffffff" />
+  <text x="140" y="225" text-anchor="middle" font-size="11" font-weight="600" fill="#1e293b">Mulai</text>
+
+  <!-- Sequence: Start -> Task 1 -->
+  <line x1="159" y1="190" x2="195" y2="190" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+
+  <!-- 2. TASK 1: Input Kredensial (User Task) -->
+  <g filter="url(#shadow)">
+    <rect x="195" y="152" width="135" height="76" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+    <!-- User Icon Badge -->
+    <path d="M 203 164 A 4 4 0 0 1 211 164 A 4 4 0 0 1 203 164 M 199 174 A 8 8 0 0 1 215 174" fill="none" stroke="#0284c7" stroke-width="1.5" />
+    <text x="265" y="174" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Input Kredensial</text>
+    <text x="265" y="190" text-anchor="middle" font-size="10" fill="#475569">Email &amp; Password</text>
+    <text x="265" y="206" text-anchor="middle" font-size="9" font-weight="600" fill="#0284c7">POST /api/auth/login</text>
+  </g>
+
+  <!-- Sequence: Task 1 -> Task 2 (Cross Lane 1 to 2) -->
+  <path d="M 262 228 L 262 380" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+
+  <!-- 3. TASK 2: Throttling Check (Service Task) -->
+  <g filter="url(#shadow)">
+    <rect x="200" y="380" width="135" height="76" rx="8" fill="#ffffff" stroke="#059669" stroke-width="2" />
+    <!-- Gear / Service Icon -->
+    <circle cx="210" cy="392" r="4" fill="none" stroke="#059669" stroke-width="1.5" />
+    <text x="267" y="402" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Periksa Throttling</text>
+    <text x="267" y="418" text-anchor="middle" font-size="10" fill="#475569">login-throttle</text>
+    <text x="267" y="434" text-anchor="middle" font-size="9" font-weight="600" fill="#059669">Max 5 attempt / min</text>
+  </g>
+
+  <!-- Sequence: Task 2 -> Gateway 1 -->
+  <line x1="335" y1="418" x2="380" y2="418" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+
+  <!-- 4. GATEWAY 1: Throttle Exceeded? -->
+  <g filter="url(#glow-gateway)">
+    <polygon points="405,393 430,418 405,443 380,418" fill="#fef08a" stroke="#ca8a04" stroke-width="2" />
+    <text x="405" y="423" text-anchor="middle" font-size="14" font-weight="800" fill="#854d0e">X</text>
+  </g>
+  <text x="405" y="382" text-anchor="middle" font-size="10" font-weight="700" fill="#854d0e">Limit Habis?</text>
+
+  <!-- Flow Gateway 1 -> [Ya] -> Error 429 -->
+  <path d="M 405 393 L 405 220 L 440 220" fill="none" stroke="#e11d48" stroke-width="1.8" marker-end="url(#arrow-error)" />
+  <rect x="375" y="275" width="28" height="16" rx="3" fill="#ffe4e6" stroke="#fda4af" stroke-width="1" />
+  <text x="389" y="287" text-anchor="middle" font-size="9" font-weight="700" fill="#e11d48">Ya</text>
+
+  <!-- Error Node 429 -->
+  <g filter="url(#shadow)">
+    <rect x="440" y="195" width="115" height="50" rx="6" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5" />
+    <text x="497" y="215" text-anchor="middle" font-size="10" font-weight="700" fill="#9f1239">Tampilkan 429</text>
+    <text x="497" y="231" text-anchor="middle" font-size="9" fill="#e11d48">Too Many Requests</text>
+  </g>
+  <line x1="555" y1="220" x2="585" y2="220" stroke="#e11d48" stroke-width="1.8" marker-end="url(#arrow-error)" />
+  <circle cx="600" cy="220" r="14" fill="#fee2e2" stroke="#b91c1c" stroke-width="3" />
+  <rect x="594" y="214" width="12" height="12" fill="#b91c1c" />
+
+  <!-- Flow Gateway 1 -> [Tidak] -> Verifikasi Auth -->
+  <line x1="430" y1="418" x2="480" y2="418" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+  <rect x="437" y="405" width="36" height="16" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1" />
+  <text x="455" y="417" text-anchor="middle" font-size="9" font-weight="700" fill="#475569">Tidak</text>
+
+  <!-- 5. TASK 3: Verifikasi Auth & Status (Service Task) -->
+  <g filter="url(#shadow)">
+    <rect x="480" y="380" width="140" height="76" rx="8" fill="#ffffff" stroke="#059669" stroke-width="2" />
+    <circle cx="490" cy="392" r="4" fill="none" stroke="#059669" stroke-width="1.5" />
+    <text x="550" y="402" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Verifikasi Kredensial</text>
+    <text x="550" y="418" text-anchor="middle" font-size="10" fill="#475569">Hash::check &amp; is_active</text>
+    <text x="550" y="434" text-anchor="middle" font-size="9" font-weight="600" fill="#059669">users table lookup</text>
+  </g>
+
+  <!-- Sequence: Task 3 -> Gateway 2 -->
+  <line x1="620" y1="418" x2="665" y2="418" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+
+  <!-- 6. GATEWAY 2: Valid & Aktif? -->
+  <g filter="url(#glow-gateway)">
+    <polygon points="690,393 715,418 690,443 665,418" fill="#fef08a" stroke="#ca8a04" stroke-width="2" />
+    <text x="690" y="423" text-anchor="middle" font-size="14" font-weight="800" fill="#854d0e">X</text>
+  </g>
+  <text x="690" y="382" text-anchor="middle" font-size="10" font-weight="700" fill="#854d0e">Valid &amp; Aktif?</text>
+
+  <!-- Flow Gateway 2 -> [Tidak] -> Error 401 -->
+  <path d="M 690 393 L 690 140 L 725 140" fill="none" stroke="#e11d48" stroke-width="1.8" marker-end="url(#arrow-error)" />
+  <rect x="660" y="275" width="36" height="16" rx="3" fill="#ffe4e6" stroke="#fda4af" stroke-width="1" />
+  <text x="678" y="287" text-anchor="middle" font-size="9" font-weight="700" fill="#e11d48">Tidak</text>
+
+  <!-- Error Node 401 -->
+  <g filter="url(#shadow)">
+    <rect x="725" y="115" width="115" height="50" rx="6" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5" />
+    <text x="782" y="135" text-anchor="middle" font-size="10" font-weight="700" fill="#9f1239">Tampilkan 401</text>
+    <text x="782" y="151" text-anchor="middle" font-size="9" fill="#e11d48">Unauthorized</text>
+  </g>
+  <line x1="840" y1="140" x2="870" y2="140" stroke="#e11d48" stroke-width="1.8" marker-end="url(#arrow-error)" />
+  <circle cx="885" cy="140" r="14" fill="#fee2e2" stroke="#b91c1c" stroke-width="3" />
+  <rect x="879" y="134" width="12" height="12" fill="#b91c1c" />
+
+  <!-- Flow Gateway 2 -> [Ya] -> Terbitkan Token -->
+  <line x1="715" y1="418" x2="765" y2="418" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+  <rect x="723" y="405" width="28" height="16" rx="3" fill="#dcfce7" stroke="#86efac" stroke-width="1" />
+  <text x="737" y="417" text-anchor="middle" font-size="9" font-weight="700" fill="#16a34a">Ya</text>
+
+  <!-- 7. TASK 4: Terbitkan Token Sanctum (Service Task) -->
+  <g filter="url(#shadow)">
+    <rect x="765" y="380" width="135" height="76" rx="8" fill="#ffffff" stroke="#059669" stroke-width="2" />
+    <circle cx="775" cy="392" r="4" fill="none" stroke="#059669" stroke-width="1.5" />
+    <text x="832" y="402" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Generate Token</text>
+    <text x="832" y="418" text-anchor="middle" font-size="10" fill="#475569">createToken('auth-token')</text>
+    <text x="832" y="434" text-anchor="middle" font-size="9" font-weight="600" fill="#059669">Laravel Sanctum</text>
+  </g>
+
+  <!-- Sequence: Task 4 -> Task 5 (Lane 2 to Lane 3) -->
+  <path d="M 832 456 L 832 615" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+
+  <!-- 8. TASK 5: Persist Token ke DB (Service Task in DB) -->
+  <g filter="url(#shadow)">
+    <rect x="760" y="615" width="145" height="76" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="2" />
+    <!-- DB Cylinder Icon -->
+    <path d="M 770 626 A 6 3 0 0 1 782 626 L 782 638 A 6 3 0 0 1 770 638 Z" fill="none" stroke="#d97706" stroke-width="1.5" />
+    <text x="832" y="642" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Simpan Token DB</text>
+    <text x="832" y="658" text-anchor="middle" font-size="10" fill="#475569">personal_access_tokens</text>
+    <text x="832" y="674" text-anchor="middle" font-size="9" font-weight="600" fill="#d97706">Hash Token &amp; Capabilities</text>
+  </g>
+
+  <!-- Sequence: Task 5 -> Task 6 (Lane 3 back to Lane 1) -->
+  <path d="M 905 653 L 950 653 L 950 228" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-success)" />
+
+  <!-- 9. TASK 6: Simpan Token di React & Akses Dashboard (User Task) -->
+  <g filter="url(#shadow)">
+    <rect x="880" y="152" width="145" height="76" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+    <path d="M 888 164 A 4 4 0 0 1 896 164 M 884 174 A 8 8 0 0 1 900 174" fill="none" stroke="#0284c7" stroke-width="1.5" />
+    <text x="952" y="174" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Akses Dashboard</text>
+    <text x="952" y="190" text-anchor="middle" font-size="10" fill="#475569">Simpan Token &amp; State</text>
+    <text x="952" y="206" text-anchor="middle" font-size="9" font-weight="600" fill="#0284c7">AuthContext + Axios Auth</text>
+  </g>
+
+  <!-- Sequence: Task 6 -> Gateway 3 (Menu Nav) -->
+  <line x1="1025" y1="190" x2="1070" y2="190" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+
+  <!-- 10. GATEWAY 3: Navigasi Menu Admin -->
+  <g filter="url(#glow-gateway)">
+    <polygon points="1095,165 1120,190 1095,215 1070,190" fill="#fef08a" stroke="#ca8a04" stroke-width="2" />
+    <text x="1095" y="195" text-anchor="middle" font-size="14" font-weight="800" fill="#854d0e">X</text>
+  </g>
+  <text x="1095" y="152" text-anchor="middle" font-size="10" font-weight="700" fill="#854d0e">Pilihan Aksi</text>
+
+  <!-- ================= BRANCH A: MASTER DATA ================= -->
+  <!-- Line Gateway 3 -> Branch A -->
+  <path d="M 1095 165 L 1095 120 L 1150 120" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)" />
+  <rect x="1100" y="102" width="68" height="16" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1" />
+  <text x="1134" y="114" text-anchor="middle" font-size="9" font-weight="700" fill="#475569">Master Data</text>
+
+  <g filter="url(#shadow)">
+    <rect x="1150" y="85" width="145" height="70" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+    <text x="1222" y="105" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Kelola Master Data</text>
+    <text x="1222" y="121" text-anchor="middle" font-size="10" fill="#475569">Kategori, Lokasi, PIC</text>
+    <text x="1222" y="137" text-anchor="middle" font-size="9" font-weight="600" fill="#0284c7">Index, Create, Edit, Delete</text>
+  </g>
+
+  <!-- Branch A: React -> Backend API -->
+  <path d="M 1222 155 L 1222 360" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+  <g filter="url(#shadow)">
+    <rect x="1150" y="360" width="145" height="76" rx="8" fill="#ffffff" stroke="#059669" stroke-width="2" />
+    <text x="1222" y="380" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Validasi &amp; Controller</text>
+    <text x="1222" y="396" text-anchor="middle" font-size="10" fill="#475569">Store/Update FormRequest</text>
+    <text x="1222" y="412" text-anchor="middle" font-size="9" font-weight="600" fill="#059669">Category, Location, Person</text>
+  </g>
+
+  <!-- Branch A: Backend API -> DB -->
+  <path d="M 1222 436 L 1222 615" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+  <g filter="url(#shadow)">
+    <rect x="1150" y="615" width="145" height="76" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="2" />
+    <text x="1222" y="635" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Persistensi Master</text>
+    <text x="1222" y="651" text-anchor="middle" font-size="10" fill="#475569">categories, locations, people</text>
+    <text x="1222" y="667" text-anchor="middle" font-size="9" font-weight="600" fill="#d97706">Auto-Code, Slug, SoftDeletes</text>
+  </g>
+
+  <!-- ================= BRANCH B: PENGELOLAAN ASET & MUTASI ================= -->
+  <!-- Line Gateway 3 -> Branch B -->
+  <line x1="1120" y1="190" x2="1350" y2="190" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+  <rect x="1135" y="177" width="80" height="16" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1" />
+  <text x="1175" y="189" text-anchor="middle" font-size="9" font-weight="700" fill="#475569">Aset &amp; Mutasi</text>
+
+  <g filter="url(#shadow)">
+    <rect x="1350" y="152" width="160" height="76" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+    <text x="1430" y="172" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Kelola Data Aset</text>
+    <text x="1430" y="188" text-anchor="middle" font-size="10" fill="#475569">Registrasi, Mutasi Lokasi/PIC</text>
+    <text x="1430" y="204" text-anchor="middle" font-size="9" font-weight="600" fill="#0284c7">Upload Foto (1-5 Slot)</text>
+  </g>
+
+  <!-- Branch B: React -> Backend API Transaction -->
+  <path d="M 1430 228 L 1430 360" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+  <g filter="url(#shadow)">
+    <rect x="1340" y="360" width="180" height="85" rx="8" fill="#ffffff" stroke="#059669" stroke-width="2" />
+    <text x="1430" y="380" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Transaksi &amp; Validasi API</text>
+    <text x="1430" y="396" text-anchor="middle" font-size="10" fill="#475569">DB::transaction atomik</text>
+    <text x="1430" y="412" text-anchor="middle" font-size="9" font-weight="600" fill="#059669">lockForUpdate() anti-race slot</text>
+    <text x="1430" y="426" text-anchor="middle" font-size="9" fill="#059669">Generate UUID QR Token</text>
+  </g>
+
+  <!-- Branch B: Backend API -> DB & Storage -->
+  <path d="M 1430 445 L 1430 610" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" />
+  <g filter="url(#shadow)">
+    <rect x="1335" y="610" width="190" height="90" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="2" />
+    <text x="1430" y="630" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Commit DB &amp; File Storage</text>
+    <text x="1430" y="646" text-anchor="middle" font-size="10" fill="#475569">assets &amp; asset_photos (path)</text>
+    <text x="1430" y="662" text-anchor="middle" font-size="9" font-weight="700" fill="#b45309">Catat Audit: asset_histories</text>
+    <text x="1430" y="678" text-anchor="middle" font-size="9" fill="#d97706">storage/app/public/assets</text>
+  </g>
+
+  <!-- Branch B: Selesai Update -> QR Code / Print Label -->
+  <path d="M 1525 655 L 1570 655 L 1570 190 L 1610 190" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-success)" />
+  <g filter="url(#shadow)">
+    <rect x="1610" y="152" width="145" height="76" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+    <text x="1682" y="174" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Detail &amp; Label QR</text>
+    <text x="1682" y="190" text-anchor="middle" font-size="10" fill="#475569">Cetak / Download QR Label</text>
+    <text x="1682" y="206" text-anchor="middle" font-size="9" font-weight="600" fill="#0284c7">SVG/PNG Label Aset</text>
+  </g>
+
+  <!-- ================= BRANCH C: LOGOUT ================= -->
+  <!-- Line Gateway 3 -> Branch C -->
+  <path d="M 1095 215 L 1095 265 L 1150 265" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)" />
+  <rect x="1100" y="240" width="45" height="16" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1" />
+  <text x="1122" y="252" text-anchor="middle" font-size="9" font-weight="700" fill="#475569">Logout</text>
+
+  <g filter="url(#shadow)">
+    <rect x="1150" y="235" width="145" height="60" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+    <text x="1222" y="255" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Klik Logout</text>
+    <text x="1222" y="271" text-anchor="middle" font-size="10" fill="#475569">Hapus State &amp; Local Token</text>
+    <text x="1222" y="285" text-anchor="middle" font-size="9" font-weight="600" fill="#0284c7">POST /api/auth/logout</text>
+  </g>
+
+  <!-- Branch C: React -> Backend Revoke Token -->
+  <path d="M 1295 265 L 1340 265 L 1340 480 L 1370 480" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)" />
+  <g filter="url(#shadow)">
+    <rect x="1370" y="450" width="150" height="60" rx="8" fill="#ffffff" stroke="#059669" stroke-width="2" />
+    <text x="1445" y="470" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Revoke Sanctum Token</text>
+    <text x="1445" y="486" text-anchor="middle" font-size="10" fill="#475569">currentAccessToken()</text>
+    <text x="1445" y="499" text-anchor="middle" font-size="9" font-weight="600" fill="#059669">->delete()</text>
+  </g>
+
+  <!-- Branch C: Revoke -> Delete from DB -->
+  <path d="M 1520 480 L 1570 480 L 1570 730 L 1610 730" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)" />
+  <g filter="url(#shadow)">
+    <rect x="1610" y="700" width="145" height="60" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="2" />
+    <text x="1682" y="722" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Hapus Row Token</text>
+    <text x="1682" y="738" text-anchor="middle" font-size="10" fill="#475569">personal_access_tokens</text>
+    <text x="1682" y="751" text-anchor="middle" font-size="9" font-weight="600" fill="#d97706">Record Token Terhapus</text>
+  </g>
+
+  <!-- Sequence: To End Event -->
+  <line x1="1755" y1="190" x2="1810" y2="190" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-success)" />
+  <path d="M 1755 730 L 1830 730 L 1830 215" fill="none" stroke="#334155" stroke-width="1.8" />
+
+  <!-- END EVENT -->
+  <circle cx="1830" cy="190" r="19" fill="#f87171" stroke="#b91c1c" stroke-width="3.5" filter="url(#shadow)" />
+  <rect x="1822" y="182" width="16" height="16" rx="2" fill="#7f1d1d" />
+  <text x="1830" y="225" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">Selesai</text>
+
+  <!-- Legend Box at bottom right -->
+  <rect x="70" y="738" width="480" height="42" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
+  <circle cx="85" cy="759" r="7" fill="#22c55e" stroke="#15803d" stroke-width="1.5" />
+  <text x="97" y="763" font-size="9.5" fill="#334155">Start</text>
+  <circle cx="130" cy="759" r="7" fill="#f87171" stroke="#b91c1c" stroke-width="2" />
+  <text x="142" y="763" font-size="9.5" fill="#334155">End</text>
+  <rect x="175" y="752" width="22" height="14" rx="3" fill="#ffffff" stroke="#0284c7" stroke-width="1.5" />
+  <text x="202" y="763" font-size="9.5" fill="#334155">User Task</text>
+  <rect x="257" y="752" width="22" height="14" rx="3" fill="#ffffff" stroke="#059669" stroke-width="1.5" />
+  <text x="284" y="763" font-size="9.5" fill="#334155">Service Task</text>
+  <polygon points="360,751 369,759 360,767 351,759" fill="#fef08a" stroke="#ca8a04" stroke-width="1.5" />
+  <text x="374" y="763" font-size="9.5" fill="#334155">Exclusive Gateway</text>
+  <line x1="470" y1="759" x2="495" y2="759" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)" />
+  <text x="502" y="763" font-size="9.5" fill="#334155">Flow</text>
+</svg>
