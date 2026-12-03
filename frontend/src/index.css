@@ -1,0 +1,70 @@
+@import 'tailwindcss';
+
+/* Sembunyikan ikon bawaan browser Edge agar hanya memakai ikon abu-abu kustom */
+input::-ms-reveal,
+input::-ms-clear {
+    display: none;
+}
+
+/* Animasi garis pindai QR bergerak naik-turun di area kamera */
+@keyframes bklScanLine {
+    0%, 100% {
+        transform: translateY(0%);
+    }
+    50% {
+        transform: translateY(190px);
+    }
+}
+
+.animate-scan-line {
+    animation: bklScanLine 2.4s ease-in-out infinite;
+}
+
+/* Aturan cetak khusus stiker QR dan laporan PDF Data Aset */
+@media print {
+    body * {
+        visibility: hidden !important;
+    }
+
+    .print-qr-only,
+    .print-qr-only *,
+    .print-qr-grid,
+    .print-qr-grid *,
+    .print-assets-report,
+    .print-assets-report * {
+        visibility: visible !important;
+    }
+
+    .print-qr-only {
+        position: fixed !important;
+        inset: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: #ffffff !important;
+        padding: 24px !important;
+    }
+
+    .print-qr-grid {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 16px !important;
+        background: #ffffff !important;
+        padding: 16px !important;
+    }
+
+    .print-assets-report {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 16px !important;
+        color: #1c1714 !important;
+    }
+}
