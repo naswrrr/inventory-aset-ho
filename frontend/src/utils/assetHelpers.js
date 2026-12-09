@@ -1,6 +1,5 @@
 // Kumpulan fungsi bantu untuk memetakan data backend ke tampilan BKL Asset Monitor
 
-export const SCAN_HISTORY_STORAGE_KEY = 'bkl_riwayat_scan';
 const UUID_REGEX = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 // 5 pilihan status resmi backend untuk form Tambah/Edit Aset
@@ -191,45 +190,6 @@ export function getApiErrorMessage(err, fallback = 'Terjadi kesalahan pada siste
         return 'Tidak dapat terhubung ke server';
     }
     return fallback;
-}
-
-/**
- * Membaca daftar riwayat scan admin dari localStorage (maksimal 10 entri terbaru).
- */
-export function getScanHistory() {
-    try {
-        const raw = localStorage.getItem(SCAN_HISTORY_STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
-    }
-}
-
-/**
- * Menambahkan satu entri scan berhasil ke localStorage (maksimal 10 entri).
- */
-export function addScanHistory(entry) {
-    const current = getScanHistory();
-    const next = [
-        {
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            scanned_at: entry.scanned_at || new Date().toISOString(),
-            asset_id: entry.asset_id || null,
-            asset_name: entry.asset_name || '-',
-            asset_code: entry.asset_code || '-',
-            user_name: entry.user_name || 'Admin',
-        },
-        ...current,
-    ].slice(0, 10);
-
-    try {
-        localStorage.setItem(SCAN_HISTORY_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-        // Abaikan jika penyimpanan browser penuh
-    }
-    return next;
 }
 
 /**

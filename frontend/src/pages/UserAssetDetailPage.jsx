@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { CheckCircle2, ScanLine, RefreshCw, AlertCircle, Loader2 } from 'lucide-react';
+import { CheckCircle2, ScanLine, RefreshCw, AlertCircle, Loader2, ArrowLeft } from 'lucide-react';
 import assetService from '../services/assetService';
 import BklLogo from '../components/BklLogo';
 import AssetLaptopIllustration from '../components/AssetLaptopIllustration';
@@ -64,7 +64,17 @@ export default function UserAssetDetailPage() {
         return (
             <div className="min-h-screen bg-[#F8F6F4] flex flex-col">
                 <header className="h-16 bg-[#1A1613] px-5 sm:px-8 flex items-center justify-between">
-                    <BklLogo variant="dark" />
+                    <div className="flex items-center gap-3">
+                        <Link
+                            to="/scan"
+                            className="w-9 h-9 rounded-full border border-white/25 bg-white/5 hover:bg-white/15 flex items-center justify-center text-white transition shrink-0"
+                            aria-label="Kembali ke Halaman Scan"
+                            title="Kembali"
+                        >
+                            <ArrowLeft className="w-4 h-4" />
+                        </Link>
+                        <BklLogo variant="dark" />
+                    </div>
                 </header>
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
                     <Loader2 className="w-9 h-9 text-[#C2410C] animate-spin mb-3" />
@@ -78,9 +88,19 @@ export default function UserAssetDetailPage() {
         return (
             <div className="min-h-screen bg-gradient-to-b from-[#1D1612] via-[#17120F] to-[#120E0C] text-white flex flex-col">
                 <header className="px-5 sm:px-8 h-16 flex items-center">
-                    <Link to="/login">
-                        <BklLogo variant="dark" size="md" />
-                    </Link>
+                    <div className="flex items-center gap-3">
+                        <Link
+                            to="/scan"
+                            className="w-9 h-9 rounded-full border border-white/25 bg-white/5 hover:bg-white/15 flex items-center justify-center text-white transition shrink-0"
+                            aria-label="Kembali ke Halaman Scan"
+                            title="Kembali"
+                        >
+                            <ArrowLeft className="w-4 h-4" />
+                        </Link>
+                        <Link to="/login">
+                            <BklLogo variant="dark" size="md" />
+                        </Link>
+                    </div>
                 </header>
 
                 <main className="flex-1 flex items-center justify-center p-4">
@@ -123,7 +143,17 @@ export default function UserAssetDetailPage() {
         return (
             <div className="min-h-screen bg-[#F8F6F4] flex flex-col">
                 <header className="h-16 bg-[#1A1613] px-5 sm:px-8 flex items-center justify-between">
-                    <BklLogo variant="dark" />
+                    <div className="flex items-center gap-3">
+                        <Link
+                            to="/scan"
+                            className="w-9 h-9 rounded-full border border-white/25 bg-white/5 hover:bg-white/15 flex items-center justify-center text-white transition shrink-0"
+                            aria-label="Kembali ke Halaman Scan"
+                            title="Kembali"
+                        >
+                            <ArrowLeft className="w-4 h-4" />
+                        </Link>
+                        <BklLogo variant="dark" />
+                    </div>
                     <Link
                         to="/scan"
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/25 text-white text-xs sm:text-sm font-medium hover:bg-white/10 transition"
@@ -173,7 +203,17 @@ export default function UserAssetDetailPage() {
     return (
         <div className="min-h-screen bg-[#F8F6F4] flex flex-col">
             <header className="h-16 bg-[#1A1613] px-5 sm:px-8 flex items-center justify-between shrink-0">
-                <BklLogo variant="dark" />
+                <div className="flex items-center gap-3">
+                    <Link
+                        to="/scan"
+                        className="w-9 h-9 rounded-full border border-white/25 bg-white/5 hover:bg-white/15 flex items-center justify-center text-white transition shrink-0"
+                        aria-label="Kembali ke Halaman Scan"
+                        title="Kembali"
+                    >
+                        <ArrowLeft className="w-4 h-4" />
+                    </Link>
+                    <BklLogo variant="dark" />
+                </div>
                 <Link
                     to="/scan"
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/25 text-white text-xs sm:text-sm font-medium hover:bg-white/10 transition"

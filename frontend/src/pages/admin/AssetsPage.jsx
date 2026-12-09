@@ -20,7 +20,6 @@ import categoryService from '../../services/categoryService';
 import ConditionBadge from '../../components/ConditionBadge';
 import AssetLaptopIllustration from '../../components/AssetLaptopIllustration';
 import {
-    CONDITION_GROUPS,
     formatRupiah,
     formatTanggalIndonesia,
     getApiErrorMessage,
@@ -91,66 +90,23 @@ export default function AssetsPage() {
             });
     }, []);
 
-    // Muat daftar aset dari backend sesuai filter & halaman
+    // Muat daftar aset dari backend sesuai filter & halaman (termasuk filter ?condition= terpusat di backend)
     const fetchAssets = useCallback(async () => {
         setIsLoading(true);
         setErrorMessage('');
 
         try {
-            const baseParams = {};
-            if (activeFilter.search.trim()) baseParams.search = activeFilter.search.trim();
-            if (activeFilter.categoryId) baseParams.category_id = activeFilter.categoryId;
+            const params = {
+                page: currentPage,
+                per_page: PER_PAGE,
+            };
+            if (activeFilter.search.trim()) params.search = activeFilter.search.trim();
+            if (activeFilter.categoryId) params.category_id = activeFilter.categoryId;
+            if (activeFilter.condition) params.condition = activeFilter.condition;
 
-            const statuses = activeFilter.condition
-                ? CONDITION_GROUPS[activeFilter.condition] || []
-                : [];
-
-            if (statuses.length === 0) {
-                // Tanpa filter kondisi -> gunakan paginasi langsung dari backend
-                const res = await assetService.getAssets({
-                    ...baseParams,
-                    page: currentPage,
-                    per_page: PER_PAGE,
-                });
-                setAssets(res?.data || []);
-                setMeta(res?.meta || { current_page: 1, per_page: PER_PAGE, total: 0, last_page: 1 });
-            } else if (statuses.length === 1) {
-                // Kondisi 1 status backend (misal Rusak -> rusak_berat) -> paginasi backend
-                const res = await assetService.getAssets({
-                    ...baseParams,
-                    status: statuses[0],
-                    page: currentPage,
-                    per_page: PER_PAGE,
-                });
-                setAssets(res?.data || []);
-                setMeta(res?.meta || { current_page: 1, per_page: PER_PAGE, total: 0, last_page: 1 });
-            } else {
-                // Kondisi gabungan 2 status backend (misal Baik = baik + disimpan) -> ambil lalu gabung di frontend
-                const responses = await Promise.all(
-                    statuses.map((st) =>
-                        assetService.getAssets({ ...baseParams, status: st, per_page: 100 })
-                    )
-                );
-
-                const merged = [];
-                responses.forEach((res) => {
-                    if (Array.isArray(res?.data)) merged.push(...res.data);
-                });
-                merged.sort((a, b) => b.id - a.id);
-
-                const total = merged.length;
-                const lastPage = Math.max(1, Math.ceil(total / PER_PAGE));
-                const safePage = Math.min(currentPage, lastPage);
-                const startIndex = (safePage - 1) * PER_PAGE;
-
-                setAssets(merged.slice(startIndex, startIndex + PER_PAGE));
-                setMeta({
-                    current_page: safePage,
-                    per_page: PER_PAGE,
-                    total,
-                    last_page: lastPage,
-                });
-            }
+            const res = await assetService.getAssets(params);
+            setAssets(res?.data || []);
+            setMeta(res?.meta || { current_page: 1, per_page: PER_PAGE, total: 0, last_page: 1 });
         } catch (err) {
             setErrorMessage(getApiErrorMessage(err, 'Gagal memuat data aset.'));
             setAssets([]);
@@ -211,41 +167,16 @@ export default function AssetsPage() {
         const baseParams = {};
         if (activeFilter.search.trim()) baseParams.search = activeFilter.search.trim();
         if (activeFilter.categoryId) baseParams.category_id = activeFilter.categoryId;
-
-        const statuses = activeFilter.condition
-            ? CONDITION_GROUPS[activeFilter.condition] || []
-            : [];
+        if (activeFilter.condition) baseParams.condition = activeFilter.condition;
 
         const collected = [];
-        if (statuses.length === 0) {
-            const first = await assetService.getAssets({ ...baseParams, page: 1, per_page: 100 });
-            if (Array.isArray(first?.data)) collected.push(...first.data);
-            const lastPage = first?.meta?.last_page || 1;
-            for (let p = 2; p <= lastPage; p++) {
-                const next = await assetService.getAssets({ ...baseParams, page: p, per_page: 100 });
-                if (Array.isArray(next?.data)) collected.push(...next.data);
-            }
-        } else {
-            for (const st of statuses) {
-                const first = await assetService.getAssets({
-                    ...baseParams,
-                    status: st,
-                    page: 1,
-                    per_page: 100,
-                });
-                if (Array.isArray(first?.data)) collected.push(...first.data);
-                const lastPage = first?.meta?.last_page || 1;
-                for (let p = 2; p <= lastPage; p++) {
-                    const next = await assetService.getAssets({
-                        ...baseParams,
-                        status: st,
-                        page: p,
-                        per_page: 100,
-                    });
-                    if (Array.isArray(next?.data)) collected.push(...next.data);
-                }
-            }
-            collected.sort((a, b) => b.id - a.id);
+        const first = await assetService.getAssets({ ...baseParams, page: 1, per_page: 100 });
+        if (Array.isArray(first?.data)) collected.push(...first.data);
+        const lastPage = first?.meta?.last_page || 1;
+
+        for (let p = 2; p <= lastPage; p++) {
+            const next = await assetService.getAssets({ ...baseParams, page: p, per_page: 100 });
+            if (Array.isArray(next?.data)) collected.push(...next.data);
         }
 
         return collected;

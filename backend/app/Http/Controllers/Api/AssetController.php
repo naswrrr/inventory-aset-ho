@@ -61,9 +61,19 @@ class AssetController extends Controller
             }
         }
 
-        // Filter Status Kondisi
+        // Filter Status Kondisi tunggal
         if ($request->filled('status')) {
             $query->where('status', $request->input('status'));
+        }
+
+        // Filter Kelompok Kondisi UI (Baik, Perlu Perawatan, Rusak) memakai aturan terpusat di Asset
+        if ($request->filled('condition')) {
+            $conditionStatuses = Asset::statusesForCondition($request->input('condition'));
+            if ($conditionStatuses !== null) {
+                $query->whereIn('status', $conditionStatuses);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         // Pengurutan konsisten (terbaru berdasarkan ID)
@@ -82,6 +92,49 @@ class AssetController extends Controller
                 'per_page' => $paginated->perPage(),
                 'total' => $paginated->total(),
                 'last_page' => $paginated->lastPage(),
+            ],
+        ], Response::HTTP_OK);
+    }
+
+    /**
+     * Menghasilkan usulan kode aset berikutnya (default format AST-00001, 5 digit)
+     * berdasarkan kode terbesar di tabel assets termasuk data soft delete.
+     */
+    public function nextCode(): JsonResponse
+    {
+        // Ikuti aturan unique tabel assets: kode pada data soft delete tetap diperhitungkan agar tidak bentrok
+        $codes = Asset::withTrashed()
+            ->whereNotNull('asset_code')
+            ->pluck('asset_code');
+
+        $maxNum = 0;
+        $bestPrefix = 'AST-';
+        $padLength = 5;
+
+        foreach ($codes as $code) {
+            if (preg_match('/^(.*?)(\d+)$/', (string) $code, $matches)) {
+                $num = (int) $matches[2];
+                if ($num >= $maxNum) {
+                    $maxNum = $num;
+                    $bestPrefix = $matches[1] !== '' ? $matches[1] : 'AST-';
+                    $padLength = max(strlen($matches[2]), 5);
+                }
+            }
+        }
+
+        $nextNum = $maxNum + 1;
+        $nextCode = $bestPrefix . str_pad((string) $nextNum, $padLength, '0', STR_PAD_LEFT);
+
+        while (Asset::withTrashed()->where('asset_code', $nextCode)->exists()) {
+            $nextNum++;
+            $nextCode = $bestPrefix . str_pad((string) $nextNum, $padLength, '0', STR_PAD_LEFT);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Usulan kode aset berikutnya berhasil dibuat.',
+            'data' => [
+                'next_code' => $nextCode,
             ],
         ], Response::HTTP_OK);
     }

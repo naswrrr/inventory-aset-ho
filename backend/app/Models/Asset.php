@@ -14,6 +14,39 @@ class Asset extends Model
     use HasFactory, SoftDeletes;
 
     /**
+     * Pemetaan terpusat 5 status aset di database -> 3 kelompok kondisi UI.
+     * Dipakai bersama oleh DashboardController dan AssetController.
+     *
+     * @var array<string, array<int, string>>
+     */
+    public const CONDITION_GROUPS = [
+        'Baik' => ['baik', 'disimpan'],
+        'Perlu Perawatan' => ['maintenance', 'rusak_ringan'],
+        'Rusak' => ['rusak_berat'],
+    ];
+
+    /**
+     * Mengambil daftar status database sesuai label kelompok kondisi UI.
+     *
+     * @return array<int, string>|null
+     */
+    public static function statusesForCondition(?string $condition): ?array
+    {
+        if (!$condition) {
+            return null;
+        }
+
+        $normalized = mb_strtolower(trim($condition));
+        foreach (self::CONDITION_GROUPS as $label => $statuses) {
+            if (mb_strtolower($label) === $normalized) {
+                return $statuses;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The table associated with the model.
      *
      * @var string

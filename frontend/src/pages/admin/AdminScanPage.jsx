@@ -19,13 +19,11 @@ import AssetLaptopIllustration from '../../components/AssetLaptopIllustration';
 import ConditionBadge from '../../components/ConditionBadge';
 import PrintQrLabel from '../../components/PrintQrLabel';
 import {
-    addScanHistory,
     buildQrScanUrl,
     downloadQrPngFromSvg,
     extractQrToken,
     formatTanggalWaktu,
     getApiErrorMessage,
-    getScanHistory,
     resolveAssetPhotoUrl,
 } from '../../utils/assetHelpers';
 
@@ -51,7 +49,22 @@ export default function AdminScanPage() {
     const [scannedQrToken, setScannedQrToken] = useState('');
     const [notFoundInfo, setNotFoundInfo] = useState({ code: '', scannedAt: '' });
     const [apiError, setApiError] = useState('');
-    const [scanHistory, setScanHistory] = useState(() => getScanHistory());
+    const [scanHistory, setScanHistory] = useState([]);
+
+    // Mengambil riwayat scan QR terbaru dari backend
+    const loadScanHistory = useCallback(async () => {
+        try {
+            const res = await assetService.getDashboard();
+            const list = Array.isArray(res?.data?.scan_histories) ? res.data.scan_histories : [];
+            setScanHistory(list);
+        } catch {
+            // Abaikan error sementara saat memuat riwayat awal
+        }
+    }, []);
+
+    useEffect(() => {
+        loadScanHistory();
+    }, [loadScanHistory]);
 
     // State Tab Kumpulan QR Code Aset
     const [qrAssets, setQrAssets] = useState([]);
@@ -130,14 +143,16 @@ export default function AdminScanPage() {
                 setScannedQrToken(mergedAsset.qrToken);
                 setScanState('found');
 
-                const updatedHistory = addScanHistory({
-                    scanned_at: nowIso,
-                    asset_id: mergedAsset.id,
-                    asset_name: mergedAsset.name,
-                    asset_code: mergedAsset.asset_code,
-                    user_name: user?.name || 'Admin',
-                });
-                setScanHistory(updatedHistory);
+                // Simpan riwayat scan ke database backend lalu muat ulang daftar riwayat dari backend
+                try {
+                    await assetService.recordScan({
+                        asset_id: mergedAsset.id,
+                        qr_token: mergedAsset.qrToken,
+                    });
+                    await loadScanHistory();
+                } catch {
+                    // Jangan gagalkan tampilan hasil scan jika pencatatan riwayat gagal
+                }
             } catch (err) {
                 if (err.response && err.response.status === 404) {
                     setNotFoundInfo({ code: extracted, scannedAt: nowIso });
@@ -441,50 +456,61 @@ export default function AdminScanPage() {
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-5">
+                                    <div className="space-y-2.5 mt-5">
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                            <button
+                                                type="button"
+                                                disabled={!foundAsset.id}
+                                                onClick={() => navigate(`/admin/assets/${foundAsset.id}`)}
+                                                className="py-2.5 px-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                                            >
+                                                Lihat Detail
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={!foundAsset.id}
+                                                onClick={() => navigate(`/admin/assets/${foundAsset.id}/edit`)}
+                                                className="py-2.5 px-2.5 rounded-xl border border-[#D6D3D1] bg-white hover:bg-[#FAF8F6] text-[#1C1714] text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                                            >
+                                                Edit Aset
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    triggerPrint({
+                                                        qrToken: scannedQrToken,
+                                                        name: foundAsset.name,
+                                                        asset_code: foundAsset.asset_code,
+                                                    })
+                                                }
+                                                className="py-2.5 px-2.5 rounded-xl border border-[#D6D3D1] bg-white hover:bg-[#FAF8F6] text-[#1C1714] text-xs font-semibold transition inline-flex items-center justify-center gap-1 cursor-pointer"
+                                            >
+                                                <Printer className="w-3.5 h-3.5" />
+                                                <span>Cetak QR</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    downloadQrPngFromSvg(
+                                                        foundQrRef.current?.querySelector('svg'),
+                                                        foundAsset.name,
+                                                        foundAsset.asset_code
+                                                    )
+                                                }
+                                                className="py-2.5 px-2.5 rounded-xl border border-[#D6D3D1] bg-white hover:bg-[#FAF8F6] text-[#1C1714] text-xs font-semibold transition inline-flex items-center justify-center gap-1 cursor-pointer"
+                                            >
+                                                <Download className="w-3.5 h-3.5" />
+                                                <span>Download</span>
+                                            </button>
+                                        </div>
+
                                         <button
                                             type="button"
-                                            disabled={!foundAsset.id}
-                                            onClick={() => navigate(`/admin/assets/${foundAsset.id}`)}
-                                            className="py-2.5 px-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                                            onClick={handleScanAgain}
+                                            className="w-full py-2.5 px-4 rounded-xl border border-[#C2410C]/40 bg-[#FFF7F3] hover:bg-[#FFEDD5] text-[#C2410C] text-xs sm:text-sm font-semibold transition inline-flex items-center justify-center gap-2 cursor-pointer"
                                         >
-                                            Lihat Detail
-                                        </button>
-                                        <button
-                                            type="button"
-                                            disabled={!foundAsset.id}
-                                            onClick={() => navigate(`/admin/assets/${foundAsset.id}/edit`)}
-                                            className="py-2.5 px-2.5 rounded-xl border border-[#D6D3D1] bg-white hover:bg-[#FAF8F6] text-[#1C1714] text-xs font-semibold transition cursor-pointer disabled:opacity-50"
-                                        >
-                                            Edit Aset
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                triggerPrint({
-                                                    qrToken: scannedQrToken,
-                                                    name: foundAsset.name,
-                                                    asset_code: foundAsset.asset_code,
-                                                })
-                                            }
-                                            className="py-2.5 px-2.5 rounded-xl border border-[#D6D3D1] bg-white hover:bg-[#FAF8F6] text-[#1C1714] text-xs font-semibold transition inline-flex items-center justify-center gap-1 cursor-pointer"
-                                        >
-                                            <Printer className="w-3.5 h-3.5" />
-                                            <span>Cetak QR</span>
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                downloadQrPngFromSvg(
-                                                    foundQrRef.current?.querySelector('svg'),
-                                                    foundAsset.name,
-                                                    foundAsset.asset_code
-                                                )
-                                            }
-                                            className="py-2.5 px-2.5 rounded-xl border border-[#D6D3D1] bg-white hover:bg-[#FAF8F6] text-[#1C1714] text-xs font-semibold transition inline-flex items-center justify-center gap-1 cursor-pointer"
-                                        >
-                                            <Download className="w-3.5 h-3.5" />
-                                            <span>Download</span>
+                                            <ScanLine className="w-4 h-4" />
+                                            <span>Scan Aset Lainnya</span>
                                         </button>
                                     </div>
                                 </div>
@@ -499,7 +525,7 @@ export default function AdminScanPage() {
                                         </div>
 
                                         <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed mb-5">
-                                            QR Code atau kode yang dipindai belum terdaftar di data aset. Periksa kembali QR Code pada aset, atau cari aset secara manual.
+                                            QR Code atau kode yang dipindai belum terdaftar di data aset. Periksa kembali QR Code pada aset, lalu coba scan lagi.
                                         </p>
 
                                         <dl className="divide-y divide-[#F1EFEA] text-sm">
@@ -518,24 +544,13 @@ export default function AdminScanPage() {
                                         </dl>
                                     </div>
 
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
+                                    <div className="mt-5">
                                         <button
                                             type="button"
                                             onClick={handleScanAgain}
-                                            className="py-2.5 px-4 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-semibold transition cursor-pointer"
+                                            className="w-full py-2.5 px-4 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-semibold transition cursor-pointer"
                                         >
                                             Scan Lagi
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                navigate(
-                                                    `/admin/assets?search=${encodeURIComponent(notFoundInfo.code || '')}`
-                                                )
-                                            }
-                                            className="py-2.5 px-4 rounded-xl border border-[#D6D3D1] bg-white hover:bg-[#FAF8F6] text-[#1C1714] text-sm font-semibold transition cursor-pointer"
-                                        >
-                                            Cari Manual
                                         </button>
                                     </div>
                                 </div>

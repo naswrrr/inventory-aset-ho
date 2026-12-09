@@ -5,6 +5,9 @@ const assetService = {
     // Mengambil daftar aset terfilter & terpaginasi (untuk Admin)
     getAssets: async (params = {}) => await api.get('/assets', { params }),
 
+    // Mengambil usulan kode aset berikutnya yang dihitung oleh backend
+    getNextAssetCode: async () => await api.get('/assets/next-code'),
+
     // Mengambil detail lengkap satu aset (termasuk qr_token, photos, & 5 riwayat terakhir)
     getAsset: async (id) => await api.get(`/assets/${id}`),
 
@@ -40,6 +43,12 @@ const assetService = {
     // Menetapkan foto tertentu sebagai foto utama (primary)
     setPrimaryAssetPhoto: async (id, photoId) =>
         await api.patch(`/assets/${id}/photos/${photoId}/primary`),
+
+    // Mengambil data statistik dan ringkasan dashboard yang sudah dihitung di backend
+    getDashboard: async () => await api.get('/dashboard'),
+
+    // Menyimpan riwayat scan QR admin ke database backend
+    recordScan: async (payload) => await api.post('/scan-histories', payload),
 
     // Mengambil data publik aset berdasarkan qr_token UUID (tanpa login)
     scanPublicQr: async (qrToken) => await api.get(`/public/scan/${qrToken}`),

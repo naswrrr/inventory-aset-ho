@@ -10,7 +10,6 @@ import {
     getApiErrorMessage,
     incrementAssetCode,
     resolveAssetPhotoUrl,
-    suggestNextAssetCode,
 } from '../../utils/assetHelpers';
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -106,8 +105,8 @@ export default function AssetFormPage() {
                         status: asset.status || 'baik',
                     });
                 } else {
-                    const listRes = await assetService.getAssets({ per_page: 100 });
-                    const suggestedCode = suggestNextAssetCode(listRes?.data || []);
+                    const nextCodeRes = await assetService.getNextAssetCode();
+                    const suggestedCode = nextCodeRes?.data?.next_code || 'AST-00001';
                     setFormData((prev) => ({
                         ...prev,
                         asset_code: suggestedCode,

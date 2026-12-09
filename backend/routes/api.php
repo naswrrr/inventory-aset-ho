@@ -4,9 +4,11 @@ use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\AssetPhotoController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\PersonController;
 use App\Http\Controllers\Api\PublicAssetScanController;
+use App\Http\Controllers\Api\ScanHistoryController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use Illuminate\Support\Facades\Route;
 
@@ -38,8 +40,12 @@ Route::prefix('auth')->middleware(['auth:sanctum', EnsureAccountIsActive::class]
     Route::post('/logout', [AuthController::class, 'logout']);
 });
 
-// Rute Master Data Terproteksi
+// Rute Master Data & Dashboard Terproteksi
 Route::middleware(['auth:sanctum', EnsureAccountIsActive::class])->group(function () {
+    // 0. Dashboard Summary & Scan Histories
+    Route::get('/dashboard', [DashboardController::class, 'index']);
+    Route::post('/scan-histories', [ScanHistoryController::class, 'store']);
+
     // 1. Categories
     Route::prefix('categories')->group(function () {
         Route::get('/', [CategoryController::class, 'index']);
@@ -70,6 +76,7 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class])->group(functio
     // 4. Assets
     Route::prefix('assets')->group(function () {
         Route::get('/', [AssetController::class, 'index']);
+        Route::get('/next-code', [AssetController::class, 'nextCode']);
         Route::post('/', [AssetController::class, 'store']);
         Route::get('/{id}', [AssetController::class, 'show']);
         Route::match(['put', 'patch'], '/{id}', [AssetController::class, 'update']);

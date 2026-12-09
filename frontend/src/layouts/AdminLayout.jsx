@@ -17,6 +17,14 @@ export default function AdminLayout() {
     const handleConfirmLogout = async () => {
         if (isLoggingOut) return;
         setIsLoggingOut(true);
+
+        // Tandai logout sebelum state auth dihapus agar ProtectedRoute tetap meneruskan notif ke LoginPage
+        try {
+            sessionStorage.setItem('bkl_logged_out', '1');
+        } catch {
+            // Abaikan jika sessionStorage tidak tersedia
+        }
+
         try {
             await logout();
         } finally {

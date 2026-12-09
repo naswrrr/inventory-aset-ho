@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, CheckCircle2, AlertCircle, Loader2, ScanLine, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -20,8 +20,24 @@ export default function LoginPage() {
     const [fieldErrors, setFieldErrors] = useState({});
     const [showForgotModal, setShowForgotModal] = useState(false);
 
-    const loggedOut = Boolean(location.state?.loggedOut);
+    const [showLogoutNotice, setShowLogoutNotice] = useState(() => {
+        if (location.state?.loggedOut) return true;
+        try {
+            return sessionStorage.getItem('bkl_logged_out') === '1';
+        } catch {
+            return false;
+        }
+    });
     const fromPath = location.state?.from?.pathname || '/admin';
+
+    // Bersihkan penanda logout sekali pakai setelah halaman login tampil
+    useEffect(() => {
+        try {
+            sessionStorage.removeItem('bkl_logged_out');
+        } catch {
+            // Abaikan jika sessionStorage tidak tersedia
+        }
+    }, []);
 
     if (!isLoading && isAuthenticated) {
         return <Navigate to={fromPath} replace />;
@@ -99,10 +115,20 @@ export default function LoginPage() {
             <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-8">
                 <div className="w-full max-w-[390px] rounded-3xl bg-[#16171A]/88 backdrop-blur-md border border-white/10 shadow-2xl p-7 sm:p-8 text-white">
                     {/* Banner hijau sukses logout */}
-                    {loggedOut && !errorMessage && (
-                        <div className="mb-5 px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-medium flex items-center gap-2">
-                            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-                            <span>Kamu berhasil keluar. Sesi login sudah dihapus.</span>
+                    {showLogoutNotice && !errorMessage && (
+                        <div className="mb-5 px-3.5 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-medium flex items-center justify-between gap-2 shadow-sm">
+                            <div className="flex items-center gap-2">
+                                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+                                <span>Kamu berhasil keluar. Sesi login sudah dihapus.</span>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowLogoutNotice(false)}
+                                className="p-0.5 rounded-md text-emerald-300/80 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+                                aria-label="Tutup notifikasi"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
                         </div>
                     )}
 
