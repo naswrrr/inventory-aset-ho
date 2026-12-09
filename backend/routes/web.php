@@ -2,8 +2,13 @@
 
 use Illuminate\Support\Facades\Route;
 
+// Root endpoint backend REST API (tidak lagi memuat view Vite frontend yang sudah dipisahkan ke folder frontend/)
 Route::get('/', function () {
-    return view('welcome');
+    return response()->json([
+        'success' => true,
+        'message' => 'Inventaris Aset HO REST API is running.',
+        'environment' => app()->environment(),
+    ]);
 });
 
 // Halaman frontend pengujian autentikasi sementara (Hanya aktif di environment local)
@@ -14,15 +19,5 @@ if (app()->environment('local')) {
     })->name('dev.auth');
 }
 
-/**
- * SPA Fallback Route:
- * Mengarahkan seluruh request URL frontend non-API ke view welcome.blade.php
- * agar rute client-side React Router (seperti /login, /admin, /scan/{qrToken})
- * dapat diakses secara langsung melalui address bar maupun saat browser refresh (F5).
- * 
- * Pola regex ^(?!api(?:\/|$)).* mengecualikan rute yang diawali dengan /api
- * sehingga request API yang tidak dikenal tetap menghasilkan respons JSON 404.
- */
-Route::get('/{any}', function () {
-    return view('welcome');
-})->where('any', '^(?!api(?:\/|$)).*');
+// Catatan: SPA Fallback Route (/{any} -> view('welcome')) dihapus karena
+// frontend React SPA kini berjalan terpisah di folder frontend/ (port 5173).
