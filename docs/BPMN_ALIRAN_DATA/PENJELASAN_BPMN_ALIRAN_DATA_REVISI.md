@@ -1,151 +1,122 @@
 # Revisi Penjelasan Teknis BPMN 2.0: Sumber Data & Proses Backend Inventaris Aset HO
 
-**Project:** `inventaris-aset-ho`  
-**Arsitektur:** React + Vite (`frontend/`) ↔ Laravel REST API (`backend/`) ↔ MySQL (`assets`, `categories`, `locations`, `persons`, `asset_photos`, `asset_histories`, `users`, `personal_access_tokens`) + Browser `localStorage`  
-**Metode Penyusunan:** *Static code inspection* (read-only) terhadap kode sumber aktual tanpa mengubah kode, konfigurasi, atau database.
+**Project:** `inventory-aset-ho` (BKL Asset Monitor — PT Banyan Koalindo Lestari)  
+**Arsitektur:** React + Vite (`frontend/`) ↔ Laravel REST API (`backend/`) ↔ MySQL (`assets`, `categories`, `locations`, `persons`, `asset_photos`, `asset_histories`, `scan_histories`, `users`, `personal_access_tokens`)  
+**Metode Penyusunan:** *Static code inspection* (read-only) terhadap kode sumber aktual terbaru di folder `backend/` dan `frontend/`.
 
 ---
 
-## 1. Daftar Output Revisi (Tanpa Menimpa File Lama)
+## 1. Daftar Output Revisi (Folder `docs/BPMN_ALIRAN_DATA/`)
 
-Seluruh file revisi disimpan di folder `docs/BPMN_ALIRAN_DATA/` dengan akhiran `_REVISI` agar dokumen dan diagram lama tetap terjaga:
+Seluruh file revisi telah diperbarui agar sesuai dengan kondisi kode proyek terbaru:
 
-1. `01_BPMN_AUTHENTICATION_REVISI.png` — Autentikasi Admin IT (Login, Verifikasi Sesi, Logout).
-2. `02_BPMN_DASHBOARD_REVISI.png` — Aliran Data Dashboard (`loadDashboardOverview()`, 8 komponen Dashboard, MySQL → Laravel → React + `localStorage`).
-3. `03_BPMN_MASTER_DATA_REVISI.png` — Pengelolaan Master Data (`categories`, `locations`, `persons`).
-4. `04_BPMN_ASSET_MANAGEMENT_REVISI.png` — Navigasi Dashboard → Data Aset, CRUD Aset, dan Pengelolaan Foto Aset.
-5. `05_BPMN_PUBLIC_QR_SCAN_REVISI.png` — Navigasi Dashboard → Scan QR Admin IT (`AdminScanPage`) & Scan QR Publik Tanpa Login (`UserScanPage` → `UserAssetDetailPage`).
-6. `06_BPMN_ASSET_HISTORY_REVISI.png` — Audit Trail `asset_histories` (Pencatatan Mutasi Otomatis, Pengambilan `recent_histories` vs Endpoint `/api/assets/{id}/histories`, dan Riwayat Scan Lokal `localStorage`).
-7. `PENJELASAN_BPMN_ALIRAN_DATA_REVISI.md` — Dokumen pemetaan sumber data & penjelasan lengkap 6 diagram.
+1. `01_BPMN_AUTHENTICATION_REVISI.png` — Autentikasi Admin IT (Login, Verifikasi Sesi, dan Logout dengan penanda banner hijau di `/login`).
+2. `02_BPMN_DASHBOARD_REVISI.png` — Aliran Data Dashboard (`loadDashboardOverview()` melalui **1x** `GET /api/dashboard` dari `DashboardController@index`).
+3. `03_BPMN_MASTER_DATA_REVISI.png` — Pengelolaan Master Data (`categories`, `locations`, `persons`, termasuk *auto-create* lokasi/PIC dari `AssetFormPage.jsx` dan proteksi `409 Conflict`).
+4. `04_BPMN_ASSET_MANAGEMENT_REVISI.png` — Navigasi Dashboard → Data Aset, filter terpusat `?condition=`, *auto-code* `GET /api/assets/next-code`, CRUD Aset, dan Pengelolaan Foto Aset.
+5. `05_BPMN_PUBLIC_QR_SCAN_REVISI.png` — Scan QR Admin IT (`AdminScanPage.jsx` + `POST /api/scan-histories` ke MySQL) & Scan QR Publik Tanpa Login (`UserScanPage.jsx` → `UserAssetDetailPage.jsx` dengan tombol *Back* di pojok kiri atas).
+6. `06_BPMN_ASSET_HISTORY_REVISI.png` — Audit Trail MySQL 100% tanpa `localStorage` (`asset_histories` *append-only*, `scan_histories`, penggabungan di `DashboardController@index`, serta endpoint `/api/assets/{id}/histories`).
+7. `PENJELASAN_BPMN_ALIRAN_DATA_REVISI.md` — Dokumen pemetaan sumber data & penjelasan lengkap 6 diagram di atas.
 
 ---
 
-## 2. Prioritas Utama: Pemetaan Sumber Data 8 Komponen Dashboard
+## 2. Prioritas Utama: Pemetaan Sumber Data Komponen Dashboard
 
-Pada aplikasi aktual, **tidak terdapat** `DashboardController` maupun endpoint `/api/dashboard`. Seluruh data Dashboard diambil melalui `loadDashboardOverview()` di [`DashboardPage.jsx`](file:///c:/laragon/www/inventory-aset-ho/frontend/src/pages/admin/DashboardPage.jsx#L127-L200) dengan memanggil endpoint standar aset (`GET /api/assets` dan `GET /api/assets/{id}`) serta membaca `localStorage` browser (`bkl_riwayat_scan`).
+Pada arsitektur terbaru, **seluruh perhitungan statistik Dashboard sudah dipusatkan di Backend Laravel & Database MySQL** melalui **`DashboardController@index`** (`GET /api/dashboard`). Frontend React di [`DashboardPage.jsx`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/pages/admin/DashboardPage.jsx) cukup memanggil **1 endpoint** tersebut dan langsung merender data siap pakai (tidak ada lagi loop `per_page=100`, `useMemo` agregasi, atau `localStorage` `bkl_riwayat_scan`).
 
-### Ringkasan Matriks 8 Komponen Dashboard
+### Ringkasan Matriks Komponen Dashboard
 
-| No | Komponen Dashboard | Tabel MySQL / Sumber Lokal | Endpoint & HTTP Method | Middleware & Controller Laravel | Model & Query Eloquent | Lokasi & Rumus Penghitungan Aktual | Tampilan di Frontend React |
-|---|---|---|---|---|---|---|---|
-| 1 | **Total Aset** | MySQL: `assets` (`deleted_at IS NULL`) | `GET /api/assets?page={p}&per_page=100` | `auth:sanctum`, `EnsureAccountIsActive` → `AssetController@index` | `Asset::query()->with([...])->withCount('photos')->orderBy('id', 'desc')->paginate(100)` | **Frontend React** (`useMemo`): `counts.total = allAssets.length` | Kartu statistik ke-1 (`statCards[0]`) menampilkan angka `counts.total` |
-| 2 | **Kondisi Baik** | MySQL: `assets.status` | `GET /api/assets?page={p}&per_page=100` | `auth:sanctum`, `EnsureAccountIsActive` → `AssetController@index` | Idem (mengembalikan field `status` di `AssetResource`) | **Frontend React** (`useMemo`): `mapStatusToUiCondition(asset.status) === 'Baik'` (`status === 'baik'` **atau** `'disimpan'`, plus fallback default `'Baik'`) | Kartu statistik ke-2 (`statCards[1]`) menampilkan angka `counts.baik` |
-| 3 | **Perlu Perawatan** | MySQL: `assets.status` | `GET /api/assets?page={p}&per_page=100` | `auth:sanctum`, `EnsureAccountIsActive` → `AssetController@index` | Idem | **Frontend React** (`useMemo`): `mapStatusToUiCondition(asset.status) === 'Perlu Perawatan'` (`status === 'maintenance'` **atau** `'rusak_ringan'`) | Kartu statistik ke-3 (`statCards[2]`) menampilkan angka `counts.perawatan` |
-| 4 | **Rusak** | MySQL: `assets.status` | `GET /api/assets?page={p}&per_page=100` | `auth:sanctum`, `EnsureAccountIsActive` → `AssetController@index` | Idem | **Frontend React** (`useMemo`): `mapStatusToUiCondition(asset.status) === 'Rusak'` (hanya `status === 'rusak_berat'`) | Kartu statistik ke-4 (`statCards[3]`) menampilkan angka `counts.rusak` |
-| 5 | **Grafik Ringkasan Aset per Bulan** | MySQL: `assets.created_at` *(bukan `procurement_date`)* | `GET /api/assets?page={p}&per_page=100` | `auth:sanctum`, `EnsureAccountIsActive` → `AssetController@index` | Idem (`AssetResource` mengirim `created_at` format ISO-8601) | **Frontend React** (`useMemo`): `buildSixMonthCounts(allAssets)` membuat 6 bucket `YYYY-MM` dari bulan berjalan mundur 5 bulan, lalu `bucket.count += 1` per `asset.created_at` | SVG Bar Chart 6 batang (`monthlyBars`), tinggi proporsional terhadap `maxBarCount` |
-| 6 | **Grafik Kondisi Fisik Aset** | MySQL: `assets.status` | `GET /api/assets?page={p}&per_page=100` | `auth:sanctum`, `EnsureAccountIsActive` → `AssetController@index` | Idem | **Frontend React**: `pctBaik = Math.round((counts.baik / safeTotal) * 100)`, `pctPerawatan = Math.round((counts.perawatan / safeTotal) * 100)`, `pctRusak = Math.max(0, 100 - pctBaik - pctPerawatan)` | SVG Donut Chart (`strokeDasharray` proporsional dari keliling `2 * π * 52`) + 3 tombol legenda interaktif |
-| 7 | **Daftar Aset: Kondisi Baik** *(dinamis sesuai `selectedCondition`)* | MySQL: `assets`, `categories`, `locations`, `persons`, `asset_photos` | `GET /api/assets?page={p}&per_page=100` | `auth:sanctum`, `EnsureAccountIsActive` → `AssetController@index` | Eager load `category`, `location`, `person`, `photos (is_primary=true)`, `withCount('photos')` | **Frontend React** (`useMemo`): `allAssets.filter(a => mapStatusToUiCondition(a.status) === selectedCondition).slice(0, 5)` | Tabel maks 5 baris (Kode Aset, Thumbnail+Nama link ke `/admin/assets/:id`, Lokasi) + link `"Lihat semua →"` ke `/admin/assets?kondisi=...` |
-| 8 | **Aktivitas Terbaru** | **Hibrida:** MySQL (`asset_histories`, `users`, `assets`) **+** Browser `localStorage` (`bkl_riwayat_scan`) | `GET /api/assets/{id}` (maks 5x untuk `topFiveAssets`) **+** `getScanHistory()` lokal | `auth:sanctum`, `EnsureAccountIsActive` → `AssetController@show` | `Asset::with([..., 'histories' => fn($q) => $q->with('user:id,name,email')->latest()->limit(5)])->findOrFail($id)` | **Backend:** ambil 5 riwayat terbaru per aset. **Frontend:** gabung `recent_histories` (maks 5 aset) + `localStorage` (`bkl_riwayat_scan`), urutkan `timestamp DESC`, ambil `.slice(0, 5)` | Daftar maks 5 aktivitas terbaru + tombol `"Lihat detail"` yang menampilkan kotak `Detail perubahan` |
+| No | Komponen Dashboard | Tabel MySQL Sumber Data | Endpoint & HTTP Method | Middleware & Controller Laravel | Query & Pengolahan Backend | Pemetaan & Tampilan Frontend React |
+|---|---|---|---|---|---|---|
+| 1 | **Total Aset** | MySQL: `assets` (`deleted_at IS NULL`) | `GET /api/dashboard` | `auth:sanctum`, `EnsureAccountIsActive` → `DashboardController@index` | `Asset::query()->selectRaw('status, COUNT(*) as total')->groupBy('status')`, lalu dijumlahkan (`$totalAssets`) | Kartu statistik ke-1 (`cards.total`) |
+| 2 | **Kondisi Baik** | MySQL: `assets.status` | `GET /api/dashboard` | `auth:sanctum`, `EnsureAccountIsActive` → `DashboardController@index` | Menjumlahkan grup `Asset::CONDITION_GROUPS['Baik']` (`'baik'`, `'disimpan'`) | Kartu statistik ke-2 (`cards.baik`) |
+| 3 | **Perlu Perawatan** | MySQL: `assets.status` | `GET /api/dashboard` | `auth:sanctum`, `EnsureAccountIsActive` → `DashboardController@index` | Menjumlahkan grup `Asset::CONDITION_GROUPS['Perlu Perawatan']` (`'maintenance'`, `'rusak_ringan'`) | Kartu statistik ke-3 (`cards.perlu_perawatan`) |
+| 4 | **Rusak** | MySQL: `assets.status` | `GET /api/dashboard` | `auth:sanctum`, `EnsureAccountIsActive` → `DashboardController@index` | Menjumlahkan grup `Asset::CONDITION_GROUPS['Rusak']` (`'rusak_berat'`) | Kartu statistik ke-4 (`cards.rusak`) |
+| 5 | **Grafik Ringkasan Aset per Bulan** | MySQL: `assets.created_at` *(bukan `procurement_date`)* | `GET /api/dashboard` | `auth:sanctum`, `EnsureAccountIsActive` → `DashboardController@index` | `DATE_FORMAT(created_at, '%Y-%m') as month_key, COUNT(*) ... GROUP BY month_key` untuk 6 bulan terakhir | SVG Bar Chart 6 batang (`dashboard.monthly_summary`) |
+| 6 | **Grafik Kondisi Fisik Aset** | MySQL: `assets.status` | `GET /api/dashboard` | `auth:sanctum`, `EnsureAccountIsActive` → `DashboardController@index` | Persentase (`pctBaik`, `pctPerawatan`, `pctRusak`) dihitung langsung di PHP dari `$totalAssets` | SVG Donut Chart (`dashboard.donut.total`, `donut.items`) + 3 tombol legenda interaktif |
+| 7 | **Daftar Aset: Kondisi Baik** *(dinamis sesuai `selectedCondition`)* | MySQL: `assets`, `locations`, `asset_photos` | `GET /api/dashboard` | `auth:sanctum`, `EnsureAccountIsActive` → `DashboardController@index` | 3x query `LIMIT 5` per kelompok `Asset::CONDITION_GROUPS` (`with('location', 'photos')`) | Tabel maks 5 baris dari `assets_by_condition[selectedCondition]` + link `"Lihat semua →"` ke `/admin/assets?kondisi=...` |
+| 8 | **Aktivitas Terbaru & Riwayat Scan** | **100% MySQL:** `asset_histories` **+** `scan_histories` **+** `users` **+** `assets` | `GET /api/dashboard` | `auth:sanctum`, `EnsureAccountIsActive` → `DashboardController@index` | Mengambil 5 `AssetHistory` terbaru + 5 `ScanHistory` terbaru, urut `timestamp DESC`, ambil 5 teratas (`recent_activities`), serta 10 `scan_histories` terbaru | Daftar maks 5 aktivitas terbaru + tombol `"Lihat detail"` (`detail_line`, `asset_name`, `user_name`) |
 
 > [!IMPORTANT]
-> **Fakta Kunci Arsitektur Dashboard:**  
-> Penghitungan angka Total Aset, Kondisi Baik, Perlu Perawatan, Rusak, persentase donat, dan grafik bulanan **TIDAK menggunakan `SELECT COUNT(*)` atau `GROUP BY` di MySQL**. Laravel hanya melakukan query daftar aset terpaginasi (`per_page=100`), sedangkan seluruh agregasi dihitung di **Frontend React** menggunakan `useMemo()` dari state `allAssets`.
+> **Fakta Kunci Arsitektur Dashboard Terbaru:**  
+> Aturan pengelompokan 5 status aset (`baik`, `disimpan`, `maintenance`, `rusak_ringan`, `rusak_berat`) menjadi 3 kondisi UI (`Baik`, `Perlu Perawatan`, `Rusak`) kini memiliki **satu sumber terpusat** di `Asset::CONDITION_GROUPS` pada model [`Asset.php`](file:///c:/Users/riooe/inventory-aset-ho/backend/app/Models/Asset.php#L22-L26) yang dipakai bersama oleh `DashboardController` dan `AssetController`.
 
 ---
 
 ## 3. Penelusuran Khusus Fungsi `loadDashboardOverview()`
 
-Implementasi [`loadDashboardOverview()`](file:///c:/laragon/www/inventory-aset-ho/frontend/src/pages/admin/DashboardPage.jsx#L127-L200) berjalan otomatis saat komponen `DashboardPage` dimount (`useEffect`) atau saat tombol **"Muat Ulang"** diklik:
+Implementasi `loadDashboardOverview()` di [`DashboardPage.jsx`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/pages/admin/DashboardPage.jsx) berjalan saat halaman `/admin` dimuat (`useEffect`) atau tombol **"Muat Ulang"** diklik:
 
-### Tahap 1: Pengambilan Seluruh Data Aset (Loop Pagination Berurutan)
-1. React mengatur `isStatsLoading = true`, `isActivityLoading = true`, `statsError = ''`.
-2. React memanggil `assetService.getAssets({ page: 1, per_page: 100 })` → `GET /api/assets?page=1&per_page=100` (menyertakan header `Authorization: Bearer <token>` dari interceptor [`api.js`](file:///c:/laragon/www/inventory-aset-ho/frontend/src/services/api.js#L47-L67)).
-3. Backend Laravel menjalankan middleware `auth:sanctum` (validasi token di `personal_access_tokens`) dan `EnsureAccountIsActive` (cek `users.is_active === true`).
-4. [`AssetController@index`](file:///c:/laragon/www/inventory-aset-ho/backend/app/Http/Controllers/Api/AssetController.php#L24-L87) mengeksekusi query Eloquent pada model `Asset` (otomatis memfilter `deleted_at IS NULL` karena `SoftDeletes`):
-   - `with(['category:id,code,name', 'location:id,name,building_floor', 'person:id,nip,name,department', 'photos' => fn($q) => $q->where('is_primary', true)])`
-   - `withCount('photos')`
-   - `orderBy('id', 'desc')`
-   - `paginate(min(max((int) $request->input('per_page', 15), 1), 100))` → di sini `per_page = 100`.
-5. Backend memformat hasil dengan `AssetResource::collection($paginated->items())` dan mengembalikan JSON `{ success, message, data, meta: { current_page, per_page, total, last_page } }`.
-6. React membaca `firstPage?.meta?.last_page || 1`. Jika `lastPage > 1`, React menjalankan loop `for (let p = 2; p <= lastPage; p++)` secara berurutan (`await assetService.getAssets({ page: p, per_page: 100 })`) dan menggabungkan ke array `collected`.
-7. React menyimpan hasil akhir ke state via `setAllAssets(collected)` dan mematikan `setIsStatsLoading(false)`.
-
-### Tahap 2: Penghitungan Statistik & Pemetaan Status di React
-- Begitu `allAssets` terisi, `useMemo` menghitung `counts`:
-  - `total`: `allAssets.length`
-  - `baik`: jumlah item dengan `mapStatusToUiCondition(asset.status) === 'Baik'` (`status === 'baik'` atau `'disimpan'`, serta fallback default `'Baik'`)
-  - `perawatan`: jumlah item dengan `mapStatusToUiCondition(asset.status) === 'Perlu Perawatan'` (`status === 'maintenance'` atau `'rusak_ringan'`)
-  - `rusak`: jumlah item dengan `mapStatusToUiCondition(asset.status) === 'Rusak'` (`status === 'rusak_berat'`)
-- Persentase Grafik Donat:
-  - `pctBaik = Math.round((counts.baik / safeTotal) * 100)`
-  - `pctPerawatan = Math.round((counts.perawatan / safeTotal) * 100)`
-  - `pctRusak = Math.max(0, 100 - pctBaik - pctPerawatan)` (sisa pembulatan agar total 100%).
-
-### Tahap 3: Grafik Ringkasan Aset per Bulan
-- Fungsi [`buildSixMonthCounts(allAssets)`](file:///c:/laragon/www/inventory-aset-ho/frontend/src/pages/admin/DashboardPage.jsx#L18-L41) membuat 6 bucket bulan (`YYYY-MM`) dari `new Date()` mundur 5 bulan ke belakang (`i = 5 .. 0`).
-- Untuk setiap aset, React membaca **`asset.created_at`** (tanggal pencatatan di database, **bukan** `procurement_date`), membentuk key `YYYY-MM`, dan menambah `bucket.count += 1`.
-
-### Tahap 4: Daftar Aset per Kondisi (Default: Kondisi Baik)
-- `conditionAssets` (`useMemo`) menyaring `allAssets` berdasarkan `selectedCondition` (default `'Baik'`) dan mengambil maksimal 5 item teratas (`.slice(0, 5)`).
-- Mengklik irisan donat atau item legenda memanggil `handleSelectCondition(condition)` untuk mengubah isi tabel ini secara langsung di client tanpa memanggil API lagi.
-- Mengklik **"Lihat semua →"** menavigasi ke `/admin/assets?kondisi={selectedCondition}`.
-
-### Tahap 5: Aktivitas Terbaru (MySQL `asset_histories` + `localStorage`)
-1. React mengambil maksimal 5 aset teratas: `topFiveAssets = collected.slice(0, 5)`.
-2. React melakukan loop berurutan memanggil `assetService.getAsset(item.id)` (`GET /api/assets/{id}`) untuk setiap aset tersebut.
-3. [`AssetController@show`](file:///c:/laragon/www/inventory-aset-ho/backend/app/Http/Controllers/Api/AssetController.php#L140-L157) memuat detail aset beserta relasi `'histories' => fn($q) => $q->with('user:id,name,email')->latest()->limit(5)`, lalu mengembalikannya sebagai `recent_histories` melalui [`AssetResource`](file:///c:/laragon/www/inventory-aset-ho/backend/app/Http/Resources/AssetResource.php#L69).
-4. React mengekstrak seluruh `recent_histories` ke `historyItems`.
-5. React memanggil [`getScanHistory()`](file:///c:/laragon/www/inventory-aset-ho/frontend/src/utils/assetHelpers.js#L199-L208) yang membaca `localStorage.getItem('bkl_riwayat_scan')` (sumber data lokal browser, **bukan tabel MySQL**) dan menambahkan entri `action: 'scanned'` ke `historyItems`.
-6. React mengurutkan `historyItems` berdasarkan `timestamp` terbaru (`new Date(b.timestamp) - new Date(a.timestamp)`), memotong maksimal 5 entri (`historyItems.slice(0, 5)`), lalu menyimpannya dengan `setActivities(topActivities)` dan `setSelectedActivityId(topActivities[0]?.id || null)`.
+1. React menyalakan `isLoading = true` dan `loadError = ''`, lalu memanggil **1x** `assetService.getDashboard()` → `GET /api/dashboard` (header `Authorization: Bearer <token>` otomatis disisipkan oleh interceptor [`api.js`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/services/api.js)).
+2. Backend Laravel menjalankan middleware `auth:sanctum` (cek `personal_access_tokens`) dan `EnsureAccountIsActive` (cek `users.is_active === true`).
+3. [`DashboardController@index`](file:///c:/Users/riooe/inventory-aset-ho/backend/app/Http/Controllers/Api/DashboardController.php) menjalankan query MySQL berikut secara berurutan:
+   - **Agregasi Status:** `Asset::query()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')`, lalu dipetakan menurut `Asset::CONDITION_GROUPS` menjadi `cards` dan `donut` (beserta persentase bulat).
+   - **Agregasi Bulanan 6 Bulan:** `DATE_FORMAT(created_at, '%Y-%m')` (`strftime` pada SQLite) dengan `where('created_at', '>=', $startMonth)->groupBy('month_key')` untuk menyusun array `monthly_summary` 6 bulan terakhir.
+   - **Daftar 5 Aset per Kondisi:** Untuk setiap kunci pada `Asset::CONDITION_GROUPS`, mengambil maksimal 5 aset terbaru (`orderByDesc('id')->limit(5)`) lengkap dengan `location_name` dan `primary_photo_url`.
+   - **Riwayat Scan & Aktivitas Terbaru:** Mengambil maksimal 10 entri `ScanHistory` terbaru dari tabel `scan_histories`, lalu menggabungkan 5 `AssetHistory` terbaru dengan 5 `ScanHistory` terbaru, diurutkan menurun berdasarkan waktu (`usort` DESC), dan dipotong 5 entri teratas ke `recent_activities`.
+4. Backend mengembalikan JSON terstruktur `{ success, message, data: { cards, donut, monthly_summary, assets_by_condition, recent_activities, scan_histories } }` tanpa mengirim seluruh daftar aset.
+5. Frontend menyimpan hasil langsung via `setDashboard(...)` dan `setSelectedActivityId(...)`. Klik pada irisan donat atau item legenda hanya mengganti state lokal `selectedCondition` untuk membaca kunci dari `dashboard.assets_by_condition[selectedCondition]` tanpa memanggil API ulang.
 
 ---
 
-## 4. Alur Navigasi dari Dashboard ke Modul Lain
+## 4. Alur Navigasi & Perubahan di Modul Lain
 
-### A. Dashboard → Data Aset (`04_BPMN_ASSET_MANAGEMENT_REVISI.png`)
-- **Pemicu Navigasi:** Admin IT mengklik menu **Data Aset** pada [`Sidebar.jsx`](file:///c:/laragon/www/inventory-aset-ho/frontend/src/components/Sidebar.jsx#L15-L18) (`/admin/assets`) atau klik **"Lihat semua →"** pada Dashboard (`/admin/assets?kondisi=...`).
-- **Perbedaan dengan Dashboard:** Halaman [`AssetsPage.jsx`](file:///c:/laragon/www/inventory-aset-ho/frontend/src/pages/admin/AssetsPage.jsx#L95-L160) **tidak** memanggil loop `per_page=100` seperti Dashboard. Secara default ia menggunakan `PER_PAGE = 10` (`GET /api/assets?page=1&per_page=10`) dan juga memuat dropdown kategori (`GET /api/categories?all=true`).
-  - *Pengecualian filter kondisi gabungan:* Jika filter UI adalah `'Baik'` (`['baik', 'disimpan']`) atau `'Perlu Perawatan'` (`['maintenance', 'rusak_ringan']`), React memanggil `GET /api/assets` dua kali (`per_page=100` per status) lalu menggabungkan dan memaginasi hasilnya di frontend.
-- **CRUD & Foto Aset:**
-  - **Tambah Aset (`/admin/assets/create`):** `AssetFormPage.jsx` memuat kategori, lokasi, dan PIC (`all=true`), serta menyarankan kode aset berikutnya dari `GET /api/assets?per_page=100`. Jika nama lokasi/PIC baru diketik manual, frontend otomatis memanggil `POST /api/locations` / `POST /api/persons` lebih dulu sebelum `POST /api/assets` (`AssetController@store` dalam `DB::transaction()` → `INSERT assets` + `INSERT asset_histories` `action='created'`, serta generate `qr_token` UUID otomatis via `Asset::booted()`). Jika ada file foto, frontend mengunggah satu per satu ke `POST /api/assets/{id}/photos` (`AssetPhotoController@store`).
-  - **Detail Aset (`/admin/assets/:id`):** `AssetDetailPage.jsx` memanggil `GET /api/assets/{id}` (`AssetController@show`), menampilkan galeri foto, QR Code (`buildQrScanUrl(asset.qr_token)`), serta tombol tambah foto (`POST /api/assets/{id}/photos`), set foto utama (`PATCH /api/assets/{id}/photos/{photoId}/primary`), dan hapus foto (`DELETE /api/assets/{id}/photos/{photoId}`).
-  - **Edit Aset (`/admin/assets/:id/edit`):** Memanggil `PUT /api/assets/{id}` (`AssetController@update`), otomatis mencatat mutasi spesifik (`relocated`, `assigned`/`unassigned`, `status_changed`, `updated`) ke `asset_histories`.
-  - **Hapus Aset:** Memanggil `DELETE /api/assets/{id}` (`AssetController@destroy`), mencatat `action='deleted'` ke `asset_histories` lalu melakukan *soft delete* (`assets.deleted_at`).
+### A. Autentikasi Admin (`01_BPMN_AUTHENTICATION_REVISI.png`)
+- **Login (`/login` — [`LoginPage.jsx`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/pages/LoginPage.jsx)):** Mengirim `POST /api/auth/login` (`throttle:5,1` + `LoginRequest` → `AuthController@login`), menyimpan token 8 jam (`saveStoredToken`), dan memverifikasi sesi via `GET /api/auth/me`. Pada halaman login juga tersedia tombol **"Scan QR Code"** untuk jalur user publik tanpa login (`/scan`).
+- **Logout ([`AdminLayout.jsx`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/layouts/AdminLayout.jsx) & [`LogoutModal.jsx`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/components/LogoutModal.jsx)):** Ketika admin menekan **"Ya, Keluar"** pada modal konfirmasi, React menandai flag sementara `sessionStorage.setItem('bkl_logged_out', '1')` sebelum `await logout()` agar tidak tertimpa oleh *redirect* [`ProtectedRoute.jsx`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/components/ProtectedRoute.jsx), mencabut token via `POST /api/auth/logout`, membersihkan token lokal, lalu menampilkan banner hijau `"Kamu berhasil keluar. Sesi login sudah dihapus."` (dengan tombol tutup `X`) di halaman `/login`.
 
-### B. Dashboard → Scan QR & Scan QR Publik (`05_BPMN_PUBLIC_QR_SCAN_REVISI.png`)
-Terdapat **dua alur Scan QR yang berbeda** dalam aplikasi:
+### B. Dashboard → Data Aset (`04_BPMN_ASSET_MANAGEMENT_REVISI.png`)
+- **Daftar Aset (`/admin/assets` — [`AssetsPage.jsx`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/pages/admin/AssetsPage.jsx)):**
+  - Menggunakan **1x** panggilan `GET /api/assets` dengan paginasi `per_page=10` (`AssetController@index`), serta dropdown kategori (`GET /api/categories?all=true`).
+  - **Filter Kondisi Terpusat:** Saat admin memilih filter `Baik`, `Perlu Perawatan`, atau `Rusak` (atau datang dari link *"Lihat semua →"* `/admin/assets?kondisi=...`), frontend cukup mengirim `?condition=...`. Backend menggunakan `Asset::statusesForCondition()` (`Asset::CONDITION_GROUPS`) untuk memfilter `whereIn('status', ...)` dan menghitung paginasi langsung di MySQL (termasuk saat *Export Excel CSV* maupun *Export PDF* `jsPDF`).
+- **Tambah & Edit Aset (`AssetFormPage.jsx`):**
+  - Saat mode **Tambah Aset**, frontend memanggil **`GET /api/assets/next-code`** (`AssetController@nextCode`) yang mengecek seluruh kode di tabel `assets` termasuk data *soft delete* (`Asset::withTrashed()`) untuk mengusulkan kode berikutnya (default `AST-00001`, 5 digit), tanpa menarik 100 baris aset lagi.
+  - Lokasi (`location_name`) dan Pengguna/PIC (`person_name`) diketik bebas dengan saran `<datalist>` dari `GET /api/locations?all=true` dan `GET /api/persons?all=true`. Jika belum ada, frontend otomatis membuat data masternya via `POST /api/locations` / `POST /api/persons` sebelum menyimpan aset (`POST /api/assets` / `PUT /api/assets/{id}`).
+  - Multi-foto diunggah ke `POST /api/assets/{id}/photos` (`AssetPhotoController@store`), sedangkan detail, galeri foto (*set primary*, hapus foto), cetak label QR, dan **download PNG QR** (`downloadQrPngFromSvg`) tersedia di [`AssetDetailPage.jsx`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/pages/admin/AssetDetailPage.jsx).
 
-1. **Scan QR Admin IT (`/admin/scan` — [`AdminScanPage.jsx`](file:///c:/laragon/www/inventory-aset-ho/frontend/src/pages/admin/AdminScanPage.jsx)):**
-   - Dibuka melalui menu **Scan QR** di `Sidebar.jsx`.
-   - Kamera menggunakan library `html5-qrcode` (`Html5Qrcode`), membaca teks QR lalu `extractQrToken()` mengekstrak UUID `qr_token`.
-   - React memanggil **endpoint publik** `GET /api/public/scan/{qr_token}` (`PublicAssetScanController@show`, tanpa header `Authorization`, middleware `throttle:60,1`).
-   - Jika aset ditemukan, React **melanjutkan** memanggil endpoint terproteksi `GET /api/assets?search={asset_code}&per_page=10` (`AssetController@index`) untuk mendapatkan `id` internal dan `qr_token` lengkap guna tombol **"Lihat Detail Lengkap"** (`/admin/assets/{id}`).
-   - Riwayat scan disimpan **hanya di browser** melalui `addScanHistory()` ke `localStorage` (`bkl_riwayat_scan`, maksimal 10 entri), **tidak** disimpan ke tabel MySQL.
-2. **Scan QR Publik Tanpa Login (`/scan` & `/scan/:qrToken` — [`UserScanPage.jsx`](file:///c:/laragon/www/inventory-aset-ho/frontend/src/pages/UserScanPage.jsx) & [`UserAssetDetailPage.jsx`](file:///c:/laragon/www/inventory-aset-ho/frontend/src/pages/UserAssetDetailPage.jsx)):**
-   - Tidak melewati `auth:sanctum` maupun `EnsureAccountIsActive`.
-   - Kamera membaca QR → ekstrak `qr_token` → navigasi ke `/scan/:qrToken` → memanggil `GET /api/public/scan/{qr_token}` (`throttle:60,1`).
-   - `PublicAssetScanController@show` memvalidasi format UUID dengan regex, lalu query `Asset::with(['category:id,name', 'location:id,name,building_floor', 'person:id,name,department', 'photos'])->where('qr_token', $qr_token)->first()` (aset *soft-deleted* otomatis dikecualikan).
-   - `PublicAssetScanResource` menyaring `specifications` menggunakan **allowlist ketat** (`ALLOWED_SPECIFICATION_KEYS`), menyembunyikan data sensitif (seperti `serial_number`, `price`, `notes`, `qr_token`, `nip`, `email`, `phone`). Tidak ada pencatatan riwayat scan ke database maupun `localStorage`.
+### C. Dashboard → Scan QR Admin & Scan QR Publik (`05_BPMN_PUBLIC_QR_SCAN_REVISI.png`)
+Terdapat **dua jalur Scan QR yang berbeda**:
+
+1. **Scan QR Admin IT (`/admin/scan` — [`AdminScanPage.jsx`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/pages/admin/AdminScanPage.jsx)):**
+   - Memiliki 2 tab: **Kamera Scan** dan **Kumpulan QR Code Aset** (daftar QR seluruh aset untuk dicetak/diunduh).
+   - Kamera (`Html5Qrcode`) membaca QR → `extractQrToken()` mengambil UUID → memanggil `GET /api/public/scan/{qr_token}` → jika ditemukan, lanjut `GET /api/assets?search={asset_code}` → **kemudian memanggil `POST /api/scan-histories` (`ScanHistoryController@store`)** untuk mencatat hasil scan ke tabel **MySQL `scan_histories`** dan memuat ulang tabel **Riwayat Scan Terbaru** dari `GET /api/dashboard` (tidak lagi memakai `localStorage`).
+   - Pada panel ditemukan tersedia tombol: `Lihat Detail`, `Edit Aset`, `Cetak QR`, `Download`, dan **`Scan Aset Lainnya`**.
+   - Pada panel tidak ditemukan hanya tampil kode terbaca, waktu scan, dan tombol **`Scan Lagi`** (tombol *"Cari Manual"* sudah dihapus dan scan gagal tidak dicatat ke database).
+2. **Scan QR Publik Tanpa Login (`/scan` & `/scan/:qrToken` — [`UserScanPage.jsx`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/pages/UserScanPage.jsx) → [`UserAssetDetailPage.jsx`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/pages/UserAssetDetailPage.jsx)):**
+   - Tidak membutuhkan token login. Baik `/scan` maupun `/scan/:qrToken` kini memiliki **tombol panah kembali (*Back*) di pojok kiri atas** (`/scan` kembali ke `/login`; `/scan/:qrToken` kembali ke `/scan`).
+   - Memanggil `GET /api/public/scan/{qr_token}` (`PublicAssetScanController@show`, `throttle:60,1`, validasi UUID v4, menolak data *soft-deleted* dengan `404`).
+   - `PublicAssetScanResource` menyaring `public_specifications` dengan **allowlist ketat** (`ALLOWED_SPECIFICATION_KEYS`), menyembunyikan data sensitif (`price`, `procurement_date`, `notes`, `qr_token`, `nip`, `email`, `phone`), dan tidak mencatat ke tabel `scan_histories`.
 
 ---
 
-## 5. Penjelasan 6 Kelompok Diagram BPMN & Hubungan Antarmodul
+## 5. Penjelasan Hubungan Antarmodul & Status Implementasi
 
 ### Hubungan Navigasi Antarmodul
-- **01 Authentication** → Login berhasil (`200 OK`) → **02 Dashboard (`/admin`)**.
+- **01 Authentication** → Login berhasil (`200 OK`) → **02 Dashboard (`/admin`)**; atau tombol *"Scan QR Code"* → **05 Public QR Scan (`/scan`)**.
 - **02 Dashboard** → Klik menu *Data Aset* / *"Lihat semua →"* → **04 Asset Management (`/admin/assets`)**.
-- **02 Dashboard** → Klik menu *Scan QR* → **05 Public & Admin QR Scan (`/admin/scan`)**.
-- **02 Dashboard** → Klik *"Lihat detail"* pada *Aktivitas Terbaru* atau klik aset di *Daftar Aset* → **04 Asset Management (`/admin/assets/:id`)**.
-- **03 Master Data** ↔ Menyuplai referensi `categories`, `locations`, dan `persons` ke **04 Asset Management**.
-- **04 Asset Management** → Setiap operasi `store`, `update`, `destroy`, dan `AssetPhotoController` → menulis log *append-only* ke **06 Asset History (`asset_histories`)**, yang kemudian dibaca kembali oleh **02 Dashboard** (`recent_histories`).
+- **02 Dashboard** → Klik menu *Scan QR* → **05 QR Scan (`/admin/scan`)**.
+- **02 Dashboard** → Klik aset pada *Daftar Aset* atau detail aktivitas → **04 Asset Management (`/admin/assets/:id`)**.
+- **03 Master Data** ↔ Menyuplai referensi `categories`, `locations`, dan `persons` ke **04 Asset Management** (termasuk *auto-create* lokasi & PIC).
+- **04 Asset Management & 05 Admin Scan** → Menulis log ke **06 Asset & Scan History (`asset_histories` & `scan_histories`)**, yang digabung oleh `DashboardController@index` untuk **02 Dashboard**.
 
-### Status Implementasi yang Perlu Dicatat (Fakta Kode)
-- **Endpoint `/api/assets/{id}/histories` (`AssetController@histories`):** Sudah tersedia di backend dan di [`assetService.js`](file:///c:/laragon/www/inventory-aset-ho/frontend/src/services/assetService.js#L21-L22), namun **belum dipanggil** oleh `AssetDetailPage.jsx`. Saat ini, data riwayat di UI hanya tampil pada panel *Aktivitas Terbaru* di `DashboardPage.jsx` melalui field `recent_histories` milik `GET /api/assets/{id}`.
-- **Master Data PIC (`persons`):** Backend `PersonController` menyediakan CRUD penuh (`index`, `store`, `show`, `update`, `destroy`), namun di Frontend React belum ada halaman khusus `PersonsPage` dan `personService.js` baru menyediakan `getPersons`, `getAllOptions`, dan `createPerson`.
+### Status Fakta Kode yang Masih Berlaku
+- **Endpoint `GET /api/assets/{id}/histories` (`AssetController@histories`):** Sudah tersedia di backend dan di [`assetService.js`](file:///c:/Users/riooe/inventory-aset-ho/frontend/src/services/assetService.js), namun **belum dipanggil** oleh `AssetDetailPage.jsx`.
+- **Master Data PIC (`persons`):** Backend `PersonController` memiliki CRUD penuh, sedangkan di UI khusus admin baru ada `CategoriesPage.jsx` dan `LocationsPage.jsx` (`PersonsPage` terpisah belum dibuat karena input PIC langsung dilakukan di `AssetFormPage.jsx` via `personService.getAllOptions()` dan `createPerson()`).
+- **Formatting Tampilan & Export di Frontend:** Format Rupiah (`formatRupiah`), format tanggal Indonesia (`formatTanggalIndonesia`), penggabungan teks merek/spesifikasi, pemetaan warna badge (`ConditionBadge.jsx`), serta generator unduhan Excel (CSV) dan PDF (`jsPDF`) di `AssetsPage.jsx` tetap dikerjakan di frontend.
 
 ---
 
 ## 6. Jawaban Langsung atas 12 Pertanyaan Utama
 
-1. **Total aset di Dashboard didapat dari mana?** Dari tabel MySQL `assets` (`deleted_at IS NULL`) via `GET /api/assets?page={p}&per_page=100` (`AssetController@index`), lalu dihitung di Frontend React (`allAssets.length`).
-2. **Bagaimana sistem menghitung kondisi baik?** Di Frontend React (`mapStatusToUiCondition`), menghitung aset dengan `status === 'baik'` **atau** `'disimpan'` (plus fallback default `'Baik'`).
-3. **Bagaimana sistem menghitung aset yang perlu perawatan?** Di Frontend React (`mapStatusToUiCondition`), menghitung aset dengan `status === 'maintenance'` **atau** `'rusak_ringan'`.
-4. **Bagaimana sistem menghitung aset rusak?** Di Frontend React (`mapStatusToUiCondition`), menghitung aset dengan `status === 'rusak_berat'`.
-5. **Grafik bulanan menggunakan tanggal apa?** Menggunakan kolom **`assets.created_at`** (tanggal pencatatan aset di sistem), **bukan** `procurement_date`, dikelompokkan 6 bulan terakhir oleh fungsi `buildSixMonthCounts()` di `DashboardPage.jsx`.
-6. **Tabel database mana yang menjadi sumber data?** Tabel MySQL `assets`, `categories`, `locations`, `persons`, `asset_photos`, `asset_histories`, `users`, dan `personal_access_tokens` (ditambah `localStorage` browser key `bkl_riwayat_scan` untuk riwayat scan lokal).
-7. **Controller Laravel mana yang mengambil data?** `AssetController` (`@index` untuk daftar aset Dashboard & Data Aset, `@show` untuk detail aset & `recent_histories`).
-8. **Endpoint apa yang dipanggil React?** Di Dashboard: `GET /api/assets?page={p}&per_page=100` dan `GET /api/assets/{id}` (maks 5 kali). Di Data Aset: `GET /api/assets` (`per_page=10`) & `GET /api/categories?all=true`. Di Scan QR Admin: `GET /api/public/scan/{qr_token}` lalu `GET /api/assets?search={asset_code}`.
-9. **Apakah penghitungan dilakukan di Laravel, MySQL, atau React?** Seluruh penghitungan statistik Dashboard (Total, Kondisi Baik, Perlu Perawatan, Rusak, persentase donat, dan agregasi 6 bulan) dilakukan di **Frontend React** (`useMemo`), bukan query `COUNT`/`GROUP BY` di Laravel/MySQL.
-10. **Apa yang terjadi ketika membuka Data Aset?** `AssetsPage.jsx` memanggil `GET /api/categories?all=true` dan `GET /api/assets?page=1&per_page=10` (`AssetController@index`), lalu merender tabel 10 baris per halaman beserta filter, export CSV/PDF, dan akses CRUD.
-11. **Apa yang terjadi ketika melakukan Scan QR?** Kamera `Html5Qrcode` membaca QR → `extractQrToken()` mengambil UUID → memanggil `GET /api/public/scan/{qr_token}` (`PublicAssetScanController@show`). Pada Scan Admin, dilanjutkan `GET /api/assets?search={asset_code}` dan penyimpanan riwayat ke `localStorage` (`bkl_riwayat_scan`).
-12. **Bagaimana data dari database akhirnya ditampilkan di halaman aplikasi?** MySQL dibaca oleh Model Eloquent di Controller Laravel → diformat menjadi JSON oleh `JsonResource` (`AssetResource`, `AssetHistoryResource`, `PublicAssetScanResource`) → diterima Axios (`api.js`) → disimpan di React state → diolah `useMemo`/helper → dirender ke kartu, grafik SVG, dan tabel JSX.
+1. **Total aset di Dashboard didapat dari mana?** Dihitung langsung di MySQL pada tabel `assets` (`deleted_at IS NULL`) menggunakan `SELECT status, COUNT(*) ... GROUP BY status` di [`DashboardController@index`](file:///c:/Users/riooe/inventory-aset-ho/backend/app/Http/Controllers/Api/DashboardController.php), lalu dikirim sebagai `data.cards.total` via `GET /api/dashboard`.
+2. **Bagaimana sistem menghitung kondisi baik?** Backend menjumlahkan hasil `COUNT(*)` untuk status dalam `Asset::CONDITION_GROUPS['Baik']` (`'baik'` dan `'disimpan'`).
+3. **Bagaimana sistem menghitung aset yang perlu perawatan?** Backend menjumlahkan hasil `COUNT(*)` untuk status dalam `Asset::CONDITION_GROUPS['Perlu Perawatan']` (`'maintenance'` dan `'rusak_ringan'`).
+4. **Bagaimana sistem menghitung aset rusak?** Backend menjumlahkan hasil `COUNT(*)` untuk status dalam `Asset::CONDITION_GROUPS['Rusak']` (`'rusak_berat'`).
+5. **Grafik bulanan menggunakan tanggal apa?** Menggunakan kolom **`assets.created_at`** (tanggal pendaftaran aset di sistem, **bukan** `procurement_date`), dikelompokkan 6 bulan terakhir di MySQL oleh `DashboardController@index` (`DATE_FORMAT(created_at, '%Y-%m')` + `GROUP BY`).
+6. **Tabel database mana yang menjadi sumber data?** Seluruhnya dari MySQL: `assets`, `categories`, `locations`, `persons`, `asset_photos`, `asset_histories`, `scan_histories`, `users`, dan `personal_access_tokens` (**tidak lagi** memakai `localStorage` untuk riwayat scan).
+7. **Controller Laravel mana yang mengambil data?** `DashboardController@index` untuk Dashboard; `AssetController` (`@index`, `@nextCode`, `@store`, `@show`, `@update`, `@destroy`, `@histories`) untuk Data Aset; `ScanHistoryController@store` untuk menyimpan riwayat scan QR Admin; `PublicAssetScanController@show` untuk scan QR publik.
+8. **Endpoint apa yang dipanggil React?** Di Dashboard: **1x** `GET /api/dashboard`. Di Data Aset: `GET /api/assets?condition=...` & `GET /api/categories?all=true`, serta `GET /api/assets/next-code` saat tambah aset. Di Scan QR Admin: `GET /api/public/scan/{qr_token}`, `GET /api/assets?search={asset_code}`, `POST /api/scan-histories`, dan `GET /api/dashboard`.
+9. **Apakah penghitungan dilakukan di Laravel, MySQL, atau React?** Agregasi jumlah per status (`COUNT`/`GROUP BY`), rekap 6 bulan (`GROUP BY`), filter kondisi (`Asset::statusesForCondition`), usulan kode berikutnya (`nextCode`), dan penggabungan aktivitas terbaru seluruhnya dilakukan di **MySQL & Backend Laravel**. React hanya merender hasil jadi dari JSON.
+10. **Apa yang terjadi ketika membuka Data Aset?** `AssetsPage.jsx` memanggil `GET /api/categories?all=true` dan `GET /api/assets?page=1&per_page=10` (plus `?condition=` bila filter kondisi aktif) langsung ke `AssetController@index` dengan paginasi dari MySQL.
+11. **Apa yang terjadi ketika melakukan Scan QR?** Kamera `Html5Qrcode` membaca QR → `extractQrToken()` mengambil UUID → memanggil `GET /api/public/scan/{qr_token}`. Pada jalur Admin (`/admin/scan`), jika ditemukan React lanjut memanggil `GET /api/assets?search={asset_code}` lalu `POST /api/scan-histories` untuk menyimpan ke tabel MySQL `scan_histories`. Pada jalur Publik (`/scan`), React hanya merender data terbatas sesuai allowlist tanpa menyimpan riwayat.
+12. **Bagaimana data dari database akhirnya ditampilkan di halaman aplikasi?** MySQL diquery oleh Eloquent/SQL di Controller Laravel → diformat menjadi JSON terstruktur (`DashboardController`, `AssetResource`, `PublicAssetScanResource`) → diterima Axios (`api.js`) → disimpan di React state → dirender ke kartu, grafik SVG, tabel, dan detail JSX.
